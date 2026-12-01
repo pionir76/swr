@@ -1,9 +1,13 @@
 #include "PcLinkSumTCPClient.h"
 
 #include <QAbstractSocket>
+#include <QElapsedTimer>
 
 namespace DataCollection {
 namespace Comm {
+
+// Longest frame this client asks for: an RSD reply with 64 words is ~333 bytes.
+static constexpr int kMaxFrameBytes = 1024;
 
 // PCLink SUM frame structure:
 //   Request:  [STX(0x02)][STN(2dec)][CMD(3)],[CNT(2dec)],[ADDR(4dec)][SUM(2HEX)][CR][LF]
@@ -174,22 +178,54 @@ bool PcLinkSumTCPClient::verifyFrameSum(const QByteArray &frame)
 bool PcLinkSumTCPClient::sendRequest(const QByteArray &request,
                                       QByteArray &response, QString &error)
 {
-    m_socket.write(request);
-    if (!m_socket.waitForBytesWritten(m_connection.timeoutMs)) {
-        error = m_lastError = QStringLiteral("PCLink SUM: write timeout");
-        return false;
-    }
+    const int timeoutMs = m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000;
 
-    response.clear();
-    while (true) {
-        if (!m_socket.waitForReadyRead(m_connection.timeoutMs)) {
-            error = m_lastError = QStringLiteral("PCLink SUM: read timeout");
-            return false;
+    // On failure the connection is dropped: a reply that arrives late must not
+    // be read as the answer to a later request. The next poll reconnects.
+    auto fail = [this, &error](const QString &message) {
+        error = m_lastError = message;
+        m_socket.abort();
+        return false;
+    };
+
+    // Bytes left from an earlier exchange belong to no request.
+    if (m_socket.bytesAvailable() > 0)
+        m_socket.readAll();
+
+    m_socket.write(request);
+    if (!m_socket.waitForBytesWritten(timeoutMs))
+        return fail(QStringLiteral("PCLink SUM: write timeout"));
+
+    //-----------------------------------------------------------//
+    // A frame runs from STX to CR LF. Take the first one that comes
+    // from this station; anything else is noise or a stray reply.
+    // The whole exchange shares one deadline.
+    //-----------------------------------------------------------//
+    const QByteArray station = request.mid(1, 2);
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QByteArray buffer;
+
+    for (;;) {
+        int end;
+        while ((end = buffer.indexOf("\r\n")) >= 0) {
+            const int stx = buffer.lastIndexOf('\x02', end);
+            const QByteArray frame = stx >= 0 ? buffer.mid(stx, end + 2 - stx) : QByteArray();
+            buffer.remove(0, end + 2);
+            if (frame.size() >= 3 && frame.mid(1, 2) == station) {
+                response = frame;
+                return true;
+            }
         }
-        response += m_socket.readAll();
-        if (response.endsWith("\r\n")) break;
+
+        if (buffer.size() > kMaxFrameBytes)
+            return fail(QStringLiteral("PCLink SUM: response too long"));
+
+        const int remaining = timeoutMs - static_cast<int>(elapsed.elapsed());
+        if (remaining <= 0 || !m_socket.waitForReadyRead(remaining))
+            return fail(QStringLiteral("PCLink SUM: read timeout"));
+        buffer += m_socket.readAll();
     }
-    return true;
 }
 
 // ---------- private parsers ----------

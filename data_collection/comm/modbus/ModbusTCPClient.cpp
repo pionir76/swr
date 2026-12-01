@@ -44,21 +44,21 @@ bool ModbusTCPClient::isConnected() const
 }
 
 
-bool ModbusTCPClient::readWords(int address, int count, QVector<quint16> &out, QString &error)
+bool ModbusTCPClient::readWordArea(quint8 fc,int address, int count, QVector<quint16> &out, QString &error)
 {
     if (!isConnected() && !connect()) {
         error = m_lastError;
         return false;
     }
 
-    const QByteArray request = buildTcpRequest(0x03, address, count, nullptr, nullptr);
+    const QByteArray request = buildTcpRequest(fc, address, count, nullptr, nullptr);
     QByteArray response;
 
     if (!sendRequest(request, response, error)) {
         return false;
     }
 
-    if (!verifyResponse(response, 0x03, count * 2, error)) {
+    if (!verifyResponse(response, fc, count * 2, error)) {
         return false;
     }
 
@@ -73,21 +73,21 @@ bool ModbusTCPClient::readWords(int address, int count, QVector<quint16> &out, Q
     return true;
 }
 
-bool ModbusTCPClient::readBits(int address, int count, QVector<bool> &out, QString &error)
+bool ModbusTCPClient::readBitArea(quint8 fc,int address, int count, QVector<bool> &out, QString &error)
 {
     if (!isConnected() && !connect()) {
         error = m_lastError;
         return false;
     }
 
-    const QByteArray request = buildTcpRequest(0x01, address, count, nullptr, nullptr);
+    const QByteArray request = buildTcpRequest(fc, address, count, nullptr, nullptr);
     QByteArray response;
 
     if (!sendRequest(request, response, error)) {
         return false;
     }
 
-    if (!verifyResponse(response, 0x01, (count + 7) / 8, error)) {
+    if (!verifyResponse(response, fc, (count + 7) / 8, error)) {
         return false;
     }
 
@@ -173,7 +173,9 @@ QByteArray ModbusTCPClient::buildTcpRequest(quint8 functionCode,
 
     switch (functionCode) {
     case 0x01:
+    case 0x02:
     case 0x03:
+    case 0x04:
     case 0x05:
     case 0x06:
         pdu.append(static_cast<char>((quantityOrValue >> 8) & 0xFF));
@@ -230,48 +232,60 @@ QByteArray ModbusTCPClient::packCoils(const QVector<bool> &values)
 
 bool ModbusTCPClient::sendRequest(const QByteArray &request, QByteArray &response, QString &error)
 {
-    m_socket.write(request);
-    if (!m_socket.waitForBytesWritten(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000)) {
-        m_lastError = QStringLiteral("TCP write failed: %1").arg(m_socket.errorString());
-        error = m_lastError;
-        return false;
-    }
-
-    if (!m_socket.waitForReadyRead(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000)) {
-        m_lastError = QStringLiteral("TCP timeout waiting for response");
-        error = m_lastError;
-        return false;
-    }
-
-    response = m_socket.readAll();
-
-    //-----------------------------------------------------------//
-    // MBAP bytes [4..5] give the number of bytes that follow, so stop as
-    // soon as the frame is complete instead of waiting for silence.
-    //-----------------------------------------------------------//
     const int timeoutMs = m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000;
-    QElapsedTimer elapsed;
-    elapsed.start();
 
-    auto frameLength = [&response]() -> int {
-        if (response.size() < 6)
-            return 6;
-        return 6 + ((static_cast<quint8>(response.at(4)) << 8) | static_cast<quint8>(response.at(5)));
+    // On failure the connection is dropped: a reply that arrives late must not
+    // be read as the answer to a later request. The next request reconnects.
+    auto fail = [this, &error](const QString &message) {
+        m_lastError = message;
+        error = m_lastError;
+        m_socket.abort();
+        return false;
     };
 
-    while (response.size() < frameLength()) {
+    // Bytes left from an earlier exchange belong to no request.
+    if (m_socket.bytesAvailable() > 0)
+        m_socket.readAll();
+
+    m_socket.write(request);
+    if (!m_socket.waitForBytesWritten(timeoutMs))
+        return fail(QStringLiteral("TCP write failed: %1").arg(m_socket.errorString()));
+
+    //-----------------------------------------------------------//
+    // Read whole frames (MBAP bytes [4..5] give the length of the
+    // rest) until one carries this request's transaction ID.
+    // Frames with another ID are late replies to earlier requests.
+    //-----------------------------------------------------------//
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QByteArray buffer;
+
+    for (;;) {
+        while (buffer.size() >= 6) {
+            if (buffer.at(2) != 0 || buffer.at(3) != 0)
+                return fail(QStringLiteral("TCP response has a wrong protocol ID"));
+
+            const int frameLength = 6 + ((static_cast<quint8>(buffer.at(4)) << 8) | static_cast<quint8>(buffer.at(5)));
+            if (buffer.size() < frameLength)
+                break;
+
+            const QByteArray frame = buffer.left(frameLength);
+            buffer.remove(0, frameLength);
+            if (frame.at(0) != request.at(0) || frame.at(1) != request.at(1))
+                continue;
+
+            if (frame.size() < 9)
+                return fail(QStringLiteral("TCP response too short"));
+            response = frame;
+            return true;
+        }
+
         const int remaining = timeoutMs - static_cast<int>(elapsed.elapsed());
         if (remaining <= 0 || !m_socket.waitForReadyRead(remaining))
-            break;
-        response.append(m_socket.readAll());
+            return fail(buffer.isEmpty() ? QStringLiteral("TCP timeout waiting for response")
+                                         : QStringLiteral("TCP response incomplete"));
+        buffer.append(m_socket.readAll());
     }
-
-    if (response.size() < 9) {
-        m_lastError = QStringLiteral("TCP response too short");
-        error = m_lastError;
-        return false;
-    }
-    return true;
 }
 
     //-------------------------------------------------------------------------//
@@ -358,7 +372,7 @@ bool ModbusTCPClient::verifyResponse(const QByteArray &response,
     // Check the byte count for read functions (0x01, 0x03) 
     // or the response length for write functions
     //---------------------------------------------------------------------//
-    if (expectedFunction == 0x01 || expectedFunction == 0x03) {
+    if (expectedFunction >= 0x01 && expectedFunction <= 0x04) {
         const quint8 byteCount = static_cast<quint8>(response.at(8));
         if (byteCount != expectedDataBytes) {
             m_lastError = QStringLiteral("TCP byte count mismatch");

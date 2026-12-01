@@ -29,6 +29,13 @@ public:
 
     virtual bool readWords(int address, int count, QVector<quint16> &out, QString &error) = 0;
     virtual bool readBits(int address, int count, QVector<bool> &out, QString &error) = 0;
+
+    // Input registers (Modbus FC04) and discrete inputs (FC02). A protocol with
+    // no separate input area (PC-Link) reads the same memory as readWords/readBits.
+    virtual bool readInputWords(int address, int count, QVector<quint16> &out, QString &error)
+    { return readWords(address, count, out, error); }
+    virtual bool readInputBits(int address, int count, QVector<bool> &out, QString &error)
+    { return readBits(address, count, out, error); }
     virtual bool writeWords(int address, const QVector<quint16> &values, QString &error) = 0;
     virtual bool writeBits(int address, const QVector<bool> &values, QString &error) = 0;
 

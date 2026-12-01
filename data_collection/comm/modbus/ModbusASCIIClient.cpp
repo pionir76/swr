@@ -10,7 +10,7 @@ ModbusASCIIClient::ModbusASCIIClient(const Model::DeviceConnection &connection, 
     , m_bus(bus)
 {}
 
-bool ModbusASCIIClient::readWords(int address, int count,
+bool ModbusASCIIClient::readWordArea(quint8 fc,int address, int count,
                                   QVector<quint16> &out, QString &error)
 {
     if (!m_bus.isOpen()) {
@@ -20,9 +20,9 @@ bool ModbusASCIIClient::readWords(int address, int count,
     }
 
     QByteArray pdu;
-    if (!sendRequest(buildAsciiFrame(buildReadRequest(0x03, address, count)), pdu, error))
+    if (!sendRequest(buildAsciiFrame(buildReadRequest(fc, address, count)), pdu, error))
         return false;
-    if (!verifyResponse(pdu, 0x03, count * 2, error))
+    if (!verifyResponse(pdu, fc, count * 2, error))
         return false;
 
     out.clear();
@@ -35,7 +35,7 @@ bool ModbusASCIIClient::readWords(int address, int count,
     return true;
 }
 
-bool ModbusASCIIClient::readBits(int address, int count,
+bool ModbusASCIIClient::readBitArea(quint8 fc,int address, int count,
                                  QVector<bool> &out, QString &error)
 {
     if (!m_bus.isOpen()) {
@@ -45,9 +45,9 @@ bool ModbusASCIIClient::readBits(int address, int count,
     }
 
     QByteArray pdu;
-    if (!sendRequest(buildAsciiFrame(buildReadRequest(0x01, address, count)), pdu, error))
+    if (!sendRequest(buildAsciiFrame(buildReadRequest(fc, address, count)), pdu, error))
         return false;
-    if (!verifyResponse(pdu, 0x01, (count + 7) / 8, error))
+    if (!verifyResponse(pdu, fc, (count + 7) / 8, error))
         return false;
 
     out.clear();
@@ -338,7 +338,7 @@ bool ModbusASCIIClient::verifyResponse(const QByteArray &responsePdu,
     // Check the byte count for read functions (0x01, 0x03) 
     // or the response length for write functions
     //---------------------------------------------------------------------//
-    if (expectedFunction == 0x01 || expectedFunction == 0x03) {
+    if (expectedFunction >= 0x01 && expectedFunction <= 0x04) {
         if (static_cast<quint8>(responsePdu.at(2)) != expectedDataBytes) {
             m_lastError = QStringLiteral("ASCII byte count mismatch");
             error = m_lastError;

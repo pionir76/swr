@@ -232,7 +232,14 @@ RestorePreview RestoreManager::validate(const QByteArray &zipData, QString &erro
             Util::Logger::error(QStringLiteral("Restore validate failed: %1").arg(error));
             return preview;
         }
-        f.write(it.value());
+        if (f.write(it.value()) != it.value().size() || !f.flush()) {
+            error = QStringLiteral("Failed to write temp file: %1").arg(it.key());
+            f.close();
+            QDir(dir).removeRecursively();
+
+            Util::Logger::error(QStringLiteral("Restore validate failed: %1").arg(error));
+            return preview;
+        }
     }
 
     preview.restoreId = restoreId;
@@ -254,9 +261,11 @@ bool RestoreManager::apply(const QString &restoreId,
                            DataCollection::Database::DeviceDatabase *db,
                            DataCollection::Polling::PollingManager *pollingManager,
                            bool &restartRequired,
-                           QString &error)
+                           QString &error,
+                           bool &rejected)
 {
     restartRequired = false;
+    rejected        = false;
 
     //-----------------------------------------------------------//
     // 1. Check temp dir exists
@@ -264,6 +273,7 @@ bool RestoreManager::apply(const QString &restoreId,
     const QString dir = QStringLiteral(SR_RESTORE_TEMP_DIR "/") + restoreId;
     if (!QDir(dir).exists()) {
         error = QStringLiteral("Restore session not found or expired: %1").arg(restoreId);
+        rejected = true;
         return false;
     }
 
@@ -278,34 +288,51 @@ bool RestoreManager::apply(const QString &restoreId,
     Util::Logger::info(QStringLiteral("Restore apply started: id=%1").arg(restoreId));
 
     //-----------------------------------------------------------//
-    // 4. Read temp files
+    // 4. Read and check every selected file before anything is
+    //    changed. A missing or unreadable file stops the restore:
+    //    going on with an empty list would delete the current data.
     //-----------------------------------------------------------//
-    auto readJson = [&dir](const QString &name, bool &ok) -> QByteArray {
+    auto reject = [&](const QString &message) {
+        error    = message;
+        rejected = true;
+        Util::Logger::error(QStringLiteral("Restore apply rejected: %1").arg(message));
+        return false;
+    };
+    auto readDoc = [&dir](const QString &name, QJsonDocument &doc) -> bool {
         QFile f(dir + QLatin1Char('/') + name);
-        ok = f.open(QIODevice::ReadOnly);
-        return ok ? f.readAll() : QByteArray{};
+        if (!f.open(QIODevice::ReadOnly))
+            return false;
+        QJsonParseError parseError;
+        doc = QJsonDocument::fromJson(f.readAll(), &parseError);
+        return parseError.error == QJsonParseError::NoError;
     };
 
-    bool ok;
-    const QJsonArray devicesArr =
-        (options.devices)
-            ? QJsonDocument::fromJson(readJson(QStringLiteral("devices.json"), ok)).array()
-            : QJsonArray{};
+    //-----------------------------------------------------------//
+    // Registers belong to devices: restoring devices replaces them
+    // and their registers, so the two options go together. A backup
+    // without registers.json restores devices with no registers.
+    //-----------------------------------------------------------//
+    const bool backupHasRegisters = QFile::exists(dir + QStringLiteral("/registers.json"));
+    if (backupHasRegisters && options.devices != options.registers)
+        return reject(QStringLiteral("devices and registers must be restored together"));
 
-    const QJsonArray registersArr =
-        (options.registers)
-            ? QJsonDocument::fromJson(readJson(QStringLiteral("registers.json"), ok)).array()
-            : QJsonArray{};
+    QJsonDocument devicesDoc, registersDoc, usersDoc, hmiDoc, configDoc;
+    if (options.devices && (!readDoc(QStringLiteral("devices.json"), devicesDoc) || !devicesDoc.isArray()))
+        return reject(QStringLiteral("backup has no readable devices.json"));
+    if (options.devices && backupHasRegisters
+        && (!readDoc(QStringLiteral("registers.json"), registersDoc) || !registersDoc.isArray()))
+        return reject(QStringLiteral("backup has no readable registers.json"));
+    if (options.users && (!readDoc(QStringLiteral("users.json"), usersDoc) || !usersDoc.isArray()))
+        return reject(QStringLiteral("backup has no readable users.json"));
+    if (options.hmi && (!readDoc(QStringLiteral("hmi.json"), hmiDoc) || !hmiDoc.isObject()))
+        return reject(QStringLiteral("backup has no readable hmi.json"));
+    if (options.config && (!readDoc(QStringLiteral("config.json"), configDoc) || !configDoc.isObject()))
+        return reject(QStringLiteral("backup has no readable config.json"));
 
-    const QJsonArray usersArr =
-        (options.users)
-            ? QJsonDocument::fromJson(readJson(QStringLiteral("users.json"), ok)).array()
-            : QJsonArray{};
-
-    const QJsonObject hmiObj =
-        (options.hmi)
-            ? QJsonDocument::fromJson(readJson(QStringLiteral("hmi.json"), ok)).object()
-            : QJsonObject{};
+    const QJsonArray  devicesArr   = devicesDoc.array();
+    const QJsonArray  registersArr = registersDoc.array();
+    const QJsonArray  usersArr     = usersDoc.array();
+    const QJsonObject hmiObj       = hmiDoc.object();
 
     //-----------------------------------------------------------//
     // 5. DB (devices + registers + users + hmi)
@@ -335,53 +362,74 @@ bool RestoreManager::apply(const QString &restoreId,
     //    A "network" section in older backups is ignored: the OS image fixes the port addresses.
     //-----------------------------------------------------------//
     if (options.config) {
-        const QByteArray configData = readJson(QStringLiteral("config.json"), ok);
-        
-        if (ok && !configData.isEmpty()) {
-            const QJsonDocument doc = QJsonDocument::fromJson(configData);
-            if (doc.isObject()) {
-                const QJsonObject root = doc.object();
-                // Start from the saved file, not the boot snapshot: sections the backup
-                // does not carry (trend, language, hmi) must keep their current values.
-                AppConfig cfg = loadConfig(QStringLiteral(SR_CONFIG_FILE));
+        const QJsonObject root = configDoc.object();
+        // Start from the saved file, not the boot snapshot: sections the backup
+        // does not carry (trend, language, hmi) must keep their current values.
+        AppConfig cfg = loadConfig(QStringLiteral(SR_CONFIG_FILE));
 
-                // system
-                const QJsonObject sys = root[QLatin1String("system")].toObject();
-                if (!sys.isEmpty()) {
-                    cfg.system.hostname  = sys[QLatin1String("hostname")].toString(cfg.system.hostname);
-                    cfg.system.ntpServer = sys[QLatin1String("ntpServer")].toString(cfg.system.ntpServer);
-                }
-                // serial
-                const QJsonObject serial = root[QLatin1String("serial")].toObject();
-                if (!serial.isEmpty()) {
-                    cfg.rs485.device   = serial[QLatin1String("device")].toString(cfg.rs485.device);
-                    cfg.rs485.baudRate = serial[QLatin1String("baudRate")].toInt(cfg.rs485.baudRate);
-                    cfg.rs485.dataBits = serial[QLatin1String("dataBits")].toInt(cfg.rs485.dataBits);
-                    cfg.rs485.parity   = serial[QLatin1String("parity")].toString(cfg.rs485.parity);
-                    cfg.rs485.stopBits = serial[QLatin1String("stopBits")].toInt(cfg.rs485.stopBits);
-                }
-                // modbus_server
-                const QJsonObject mbs = root[QLatin1String("modbus_server")].toObject();
-                if (!mbs.isEmpty()) {
-                    cfg.modbusServer.enabled = mbs[QLatin1String("enabled")].toBool(cfg.modbusServer.enabled);
-                    cfg.modbusServer.port    = static_cast<quint16>(mbs[QLatin1String("port")].toInt(cfg.modbusServer.port));
-                    cfg.modbusServer.slaveId = mbs[QLatin1String("slaveId")].toInt(cfg.modbusServer.slaveId);
-                }
-                // login_security
-                const QJsonObject ls = root[QLatin1String("login_security")].toObject();
-                if (!ls.isEmpty()) {
-                    cfg.loginSecurity.maxFailedAttempts     = ls[QLatin1String("maxFailedAttempts")].toInt(cfg.loginSecurity.maxFailedAttempts);
-                    cfg.loginSecurity.sessionTimeoutMinutes = ls[QLatin1String("sessionTimeoutMinutes")].toInt(cfg.loginSecurity.sessionTimeoutMinutes);
-                    cfg.loginSecurity.minPasswordLength     = ls[QLatin1String("minPasswordLength")].toInt(cfg.loginSecurity.minPasswordLength);
-                    cfg.loginSecurity.autoLogout            = ls[QLatin1String("autoLogout")].toBool(cfg.loginSecurity.autoLogout);
-                }
+        // A section whose values fail the same checks as the API keeps the
+        // current values; the restore goes on and logs a warning.
+        auto keepIfBad = [](const QString &section, const QString &bad) {
+            if (bad.isEmpty())
+                return false;
+            Util::Logger::warning(QStringLiteral("Restore config: %1 kept as is (%2)").arg(section, bad));
+            return true;
+        };
 
-                QString saveErr;
-                if (!saveConfig(QStringLiteral(SR_CONFIG_FILE), cfg, saveErr)) {
-                    Util::Logger::error(
-                        QStringLiteral("Restore config save failed: %1").arg(saveErr));
-                }
-            }
+        // system
+        const QJsonObject sys = root[QLatin1String("system")].toObject();
+        if (!sys.isEmpty()) {
+            SysSettings next = cfg.system;
+            next.hostname  = sys[QLatin1String("hostname")].toString(next.hostname);
+            next.ntpServer = sys[QLatin1String("ntpServer")].toString(next.ntpServer);
+            QString bad = checkHostname(next.hostname);
+            if (bad.isEmpty())
+                bad = checkNtpServer(next.ntpServer);
+            if (!keepIfBad(QStringLiteral("system"), bad))
+                cfg.system = next;
+        }
+        // serial
+        const QJsonObject serial = root[QLatin1String("serial")].toObject();
+        if (!serial.isEmpty()) {
+            Rs485Config next = cfg.rs485;
+            next.device   = serial[QLatin1String("device")].toString(next.device);
+            next.baudRate = serial[QLatin1String("baudRate")].toInt(next.baudRate);
+            next.dataBits = serial[QLatin1String("dataBits")].toInt(next.dataBits);
+            next.parity   = serial[QLatin1String("parity")].toString(next.parity);
+            next.stopBits = serial[QLatin1String("stopBits")].toInt(next.stopBits);
+            if (!keepIfBad(QStringLiteral("serial"), checkSerialConfig(next)))
+                cfg.rs485 = next;
+        }
+        // modbus_server
+        const QJsonObject mbs = root[QLatin1String("modbus_server")].toObject();
+        if (!mbs.isEmpty()) {
+            ModbusServerConfig next = cfg.modbusServer;
+            const int port = mbs[QLatin1String("port")].toInt(next.port);
+            next.enabled = mbs[QLatin1String("enabled")].toBool(next.enabled);
+            next.port    = static_cast<quint16>(port >= 1 && port <= 65535 ? port : 0);
+            next.slaveId = mbs[QLatin1String("slaveId")].toInt(next.slaveId);
+            if (!keepIfBad(QStringLiteral("modbus_server"), checkModbusServerConfig(next)))
+                cfg.modbusServer = next;
+        }
+        // login_security
+        const QJsonObject ls = root[QLatin1String("login_security")].toObject();
+        if (!ls.isEmpty()) {
+            LoginSecurityConfig next = cfg.loginSecurity;
+            next.maxFailedAttempts     = ls[QLatin1String("maxFailedAttempts")].toInt(next.maxFailedAttempts);
+            next.sessionTimeoutMinutes = ls[QLatin1String("sessionTimeoutMinutes")].toInt(next.sessionTimeoutMinutes);
+            next.minPasswordLength     = ls[QLatin1String("minPasswordLength")].toInt(next.minPasswordLength);
+            next.autoLogout            = ls[QLatin1String("autoLogout")].toBool(next.autoLogout);
+            if (!keepIfBad(QStringLiteral("login_security"), checkLoginSecurity(next)))
+                cfg.loginSecurity = next;
+        }
+
+        QString saveErr;
+        if (!saveConfig(QStringLiteral(SR_CONFIG_FILE), cfg, saveErr)) {
+            error = QStringLiteral("Restore config save failed: %1").arg(saveErr);
+            Util::Logger::error(error);
+            QDir(dir).removeRecursively();
+            restartRequired = options.devices || options.users || options.hmi;
+            return false;
         }
     }
 

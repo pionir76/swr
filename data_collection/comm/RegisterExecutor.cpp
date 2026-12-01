@@ -124,12 +124,16 @@ bool RegisterExecutor::readBatch(int startAddress,
 
     switch (type) {
     case Model::RegisterType::Coil:
-    case Model::RegisterType::DiscreteInput:
         return m_client->readBits(startAddress, totalLength, coilValues, error);
 
+    case Model::RegisterType::DiscreteInput:
+        return m_client->readInputBits(startAddress, totalLength, coilValues, error);
+
     case Model::RegisterType::HoldingRegister:
-    case Model::RegisterType::InputRegister:
         return m_client->readWords(startAddress, totalLength, registerValues, error);
+
+    case Model::RegisterType::InputRegister:
+        return m_client->readInputWords(startAddress, totalLength, registerValues, error);
 
     default:
         error = QStringLiteral("Unsupported register type: %1").arg(Model::registerTypeToString(type));

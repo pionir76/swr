@@ -11,6 +11,12 @@ namespace Comm {
 
 std::unique_ptr<IDeviceClient> createDeviceClient(const Model::DeviceConnection &connection, SerialBus *bus)
 {
+    // A serial protocol needs the bus, and a TCP protocol must not hold the bus
+    // worker. A mismatch (an old DB row the API now rejects) gets no client, so
+    // the device reports "not initialized" instead of crashing or blocking the bus.
+    if (Model::isSerialProtocol(connection.protocol) != (bus != nullptr))
+        return nullptr;
+
     switch (connection.protocol) {
 
     case Model::DeviceConnection::Protocol::ModbusRtu:

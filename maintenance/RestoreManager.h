@@ -20,7 +20,8 @@ public:
                       DataCollection::Database::DeviceDatabase *db,
                       DataCollection::Polling::PollingManager *pollingManager,
                       bool &restartRequired,
-                      QString &error);
+                      QString &error,
+                      bool &rejected);   // true: the request or the backup is at fault (400), nothing was changed
 
 };
 

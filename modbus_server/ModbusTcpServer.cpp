@@ -109,6 +109,8 @@ bool ModbusTcpServer::start(quint16 port, int slaveId, QString &error)
         for (const auto &reg : device.registers)
             if (reg.unifiedAddress > maxId)
                 maxId = reg.unifiedAddress;
+    // The map size is a quint16: 65535 words cover addresses 0 ~ 65534.
+    maxId = qMin(maxId, DataCollection::Model::kManualUnifiedIdMax);
 
     auto *server = new ModbusServerImpl(this);
 
@@ -214,15 +216,28 @@ bool ModbusTcpServer::forwardWrite(const QModbusDataUnit &unit)
     configs.reserve(count);
 
     //-----------------------------------------------------------//
-    // Reject the whole request if any target is read-only or belongs
-    // to a disabled device, so a multi-register write is never applied
-    // partially. Unmapped addresses are ignored, as before.
+    // Reject the whole request if any target cannot take the value,
+    // so a multi-register write is never applied partially:
+    //  - read-only, or on a disabled device
+    //  - an input register or discrete input (Modbus cannot write them)
+    //  - a register longer than one word or bit (one address carries
+    //    only its first word, so the rest of the value is missing)
+    //  - a coil given anything but 0 or 1
+    // Unmapped addresses are ignored, as before.
     //-----------------------------------------------------------//
+    using RT = DataCollection::Model::RegisterType;
     for (int i = 0; i < count; ++i) {
         bool found = false;
         const auto config = m_deviceList->findByUnifiedAddress(unit.startAddress() + i, found);
-        if (found && (config.readOnly || !m_deviceList->isEnabled(config.deviceId)))
-            return false;
+        if (found) {
+            const bool writable = !config.readOnly
+                && m_deviceList->isEnabled(config.deviceId)
+                && config.length == 1
+                && ((config.type == RT::Coil && unit.value(i) <= 1)
+                    || config.type == RT::HoldingRegister);
+            if (!writable)
+                return false;
+        }
         configs.append(found ? config : DataCollection::Model::RegisterConfig{});
     }
 
@@ -234,6 +249,8 @@ bool ModbusTcpServer::forwardWrite(const QModbusDataUnit &unit)
         DataCollection::Model::WriteRequest req;
         req.config    = config;
         req.rawValues = { unit.value(i) };
+        if (config.type == RT::Coil)
+            req.coilValues = { unit.value(i) != 0 };
 
         m_deviceList->enqueueWrite(config.deviceId, req);
         emit writeRequested(config.unifiedAddress, static_cast<double>(unit.value(i)));

@@ -13,7 +13,7 @@ ModbusRTUClient::ModbusRTUClient(const Model::DeviceConnection &connection, Seri
     , m_bus(bus)
 {}
 
-bool ModbusRTUClient::readWords(int address, 
+bool ModbusRTUClient::readWordArea(quint8 fc,int address, 
                                 int count,
                                 QVector<quint16> &out, 
                                 QString &error)
@@ -25,9 +25,9 @@ bool ModbusRTUClient::readWords(int address,
     }
 
     QByteArray response;
-    if (!sendRequest(buildReadRequest(0x03, address, count), response, error))
+    if (!sendRequest(buildReadRequest(fc, address, count), response, error))
         return false;
-    if (!verifyResponse(response, 0x03, count * 2, error))
+    if (!verifyResponse(response, fc, count * 2, error))
         return false;
 
     out.clear();
@@ -40,7 +40,7 @@ bool ModbusRTUClient::readWords(int address,
     return true;
 }
 
-bool ModbusRTUClient::readBits(int address, 
+bool ModbusRTUClient::readBitArea(quint8 fc,int address, 
                                int count,
                                QVector<bool> &out, 
                                QString &error)
@@ -52,9 +52,9 @@ bool ModbusRTUClient::readBits(int address,
     }
 
     QByteArray response;
-    if (!sendRequest(buildReadRequest(0x01, address, count), response, error))
+    if (!sendRequest(buildReadRequest(fc, address, count), response, error))
         return false;
-    if (!verifyResponse(response, 0x01, (count + 7) / 8, error))
+    if (!verifyResponse(response, fc, (count + 7) / 8, error))
         return false;
 
     out.clear();
@@ -393,7 +393,7 @@ bool ModbusRTUClient::verifyResponse(const QByteArray &response,
     // Check the byte count for read functions (0x01, 0x03) 
     // or the response length for write functions
     //---------------------------------------------------------------------//
-    if (expectedFunction == 0x01 || expectedFunction == 0x03) {
+    if (expectedFunction >= 0x01 && expectedFunction <= 0x04) {
         if (static_cast<quint8>(payload.at(2)) != expectedDataBytes) {
             m_lastError = QStringLiteral("RTU byte count mismatch");
             error = m_lastError;

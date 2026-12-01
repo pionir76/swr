@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QFile>
+#include <QSaveFile>
 #include <QProcess>
 
 #include "config/AppConfig.h"
@@ -25,6 +26,13 @@ static void applyNtpConfig(const QString &ntpServer)
 {
     if (ntpServer.isEmpty()) return;
 
+    // The config file may come from a restored backup; never put an unchecked
+    // value into /etc/ntp.conf.
+    if (const QString bad = checkNtpServer(ntpServer); !bad.isEmpty()) {
+        Util::Logger::error(QStringLiteral("NTP: server '%1' not applied: %2").arg(ntpServer, bad));
+        return;
+    }
+
     const QString content = QStringLiteral(
         "driftfile /var/lib/ntp/drift\n"
         "server %1 iburst\n"
@@ -36,13 +44,12 @@ static void applyNtpConfig(const QString &ntpServer)
         "restrict ::1\n"
     ).arg(ntpServer);
 
-    QFile f(QStringLiteral("/etc/ntp.conf"));
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+    QSaveFile f(QStringLiteral("/etc/ntp.conf"));
+    const QByteArray data = content.toUtf8();
+    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size() || !f.commit()) {
         Util::Logger::error(QStringLiteral("NTP: failed to write /etc/ntp.conf: %1").arg(f.errorString()));
         return;
     }
-    f.write(content.toUtf8());
-    f.close();
 
     // Transmit SIG HUP to ntp -> reload
     QProcess::startDetached(QStringLiteral("/bin/sh"),
@@ -69,6 +76,16 @@ int main(int argc, char *argv[])
     //-----------------------------------------------------------------//
     const QString configPath = QStringLiteral(SR_CONFIG_FILE);
 
+    // An unreadable file (cut short, not JSON) is kept aside for inspection and
+    // replaced with factory defaults, so the device does not keep running on
+    // an empty configuration. It is logged once the logger is up.
+    QString configSetAside;
+    if (QFile::exists(configPath) && !isConfigFileReadable(configPath)) {
+        configSetAside = configPath + QStringLiteral(".unreadable");
+        QFile::remove(configSetAside);
+        QFile::rename(configPath, configSetAside);
+    }
+
     if (!QFile::exists(configPath)) {
         QString resetError;
         if (!factoryReset(configPath, resetError)) {
@@ -86,6 +103,10 @@ int main(int argc, char *argv[])
     if(!Util::Logger::initialize(logDbPath, SR_LOG_PRINT, SR_MAX_LOG_LINES)){
         qWarning() << "Failed to initialize logger:" << logDbPath;
     }
+
+    if (!configSetAside.isEmpty())
+        Util::Logger::error(QStringLiteral("Config file was unreadable; kept as %1 and replaced with factory defaults")
+                                .arg(configSetAside));
 
     //-----------------------------------------------------------------//
     // Apply NTP Server Config & Service Reload

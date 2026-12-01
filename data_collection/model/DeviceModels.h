@@ -13,10 +13,12 @@ namespace Model {
 //-----------------------------------------------------------//
 // range of unifiedAddress
 // auto assigned: 1 ~ kAutoUnifiedIdMax
-// manually assigned: kManualUnifiedIdMin ~ 4999
+// manually assigned: kManualUnifiedIdMin ~ kManualUnifiedIdMax
+//   (the Modbus TCP server serves addresses 0 ~ 65534: its map holds at most 65535 words)
 //-----------------------------------------------------------//
 static constexpr int kAutoUnifiedIdMax   = 4999;
 static constexpr int kManualUnifiedIdMin = 5000;
+static constexpr int kManualUnifiedIdMax = 65534;
 
 enum class ByteOrder {
     Default,
@@ -301,6 +303,24 @@ inline QString protocolToString(DeviceConnection::Protocol protocol)
     case DeviceConnection::Protocol::PcLinkSum:   return QStringLiteral("pclink_sum");
     default:                                      return QStringLiteral("unknown");
     }
+}
+
+// Serial protocols run on the RS-485 bus; the others open their own TCP socket.
+inline bool isSerialProtocol(DeviceConnection::Protocol protocol)
+{
+    return protocol == DeviceConnection::Protocol::ModbusRtu
+        || protocol == DeviceConnection::Protocol::ModbusAscii
+        || protocol == DeviceConnection::Protocol::PcLink;
+}
+
+// The connection type decides which worker polls the device, so the protocol
+// has to belong to it: serial needs a serial protocol, tcp a TCP one.
+inline bool protocolMatchesConnection(const DeviceConnection &connection)
+{
+    if (connection.protocol == DeviceConnection::Protocol::Unknown)
+        return false;
+    return isSerialProtocol(connection.protocol)
+        == (connection.type == DeviceConnection::ConnectionType::Serial);
 }
 
 inline DeviceConnection::Protocol protocolFromString(const QString &s)

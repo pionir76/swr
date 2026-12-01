@@ -28,6 +28,7 @@
 #include <QUrlQuery>
 #include <QRegularExpression>
 #include <QCryptographicHash>
+#include <QHostAddress>
 #include <QProcess>
 #include <QTcpServer>
 #include <QTimer>
@@ -567,6 +568,14 @@ QHttpServerResponse ApiServer::handleSession(const QHttpServerRequest &request)
 
     QJsonObject resp;
     resp["valid"] = true;
+
+    // Who is signed in, so the UI can decide what to offer without listing users.
+    const QString username = sessionUsername(request);
+    QString dbError;
+    bool found = false;
+    const Model::UserInfo user = m_db->loadUser(username, found, dbError);
+    resp["username"] = username;
+    resp["role"]     = found ? QJsonValue(Model::userRoleToString(user.role)) : QJsonValue();
     return QHttpServerResponse(resp);
 }
 
@@ -747,7 +756,7 @@ QHttpServerResponse ApiServer::handleGetPollingStatus(const QHttpServerRequest &
 
 QHttpServerResponse ApiServer::handleStartPolling(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
     QString error;
     if (!m_pollingManager->start(error)) {
@@ -764,7 +773,7 @@ QHttpServerResponse ApiServer::handleStartPolling(const QHttpServerRequest &requ
 
 QHttpServerResponse ApiServer::handleStopPolling(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
     m_pollingManager->stop();
     Util::Logger::info(QStringLiteral("Polling stopped via API."));
@@ -845,6 +854,64 @@ QHttpServerResponse ApiServer::handleGetDeviceStatus(const QHttpServerRequest &r
     return QHttpServerResponse(resp);
 }
 
+// ---------------------------------------------------------------------------
+// Device checks (POST / PUT /api/devices)
+// ---------------------------------------------------------------------------
+static bool isConnTypeName(const QString &s)
+{
+    return s == QLatin1String("serial") || s == QLatin1String("tcp");
+}
+
+// Returns why the device cannot be saved, or an empty string.
+static QString checkDevice(const Model::DeviceInfo &d)
+{
+    using P = Model::DeviceConnection::Protocol;
+    const Model::DeviceConnection &c = d.connection;
+
+    if (d.name.isEmpty())
+        return QStringLiteral("name is required");
+
+    // The connection type picks the worker that polls the device.
+    if (!Model::protocolMatchesConnection(c))
+        return QStringLiteral("protocol %1 cannot be used with connType %2")
+            .arg(Model::protocolToString(c.protocol), Model::connectionTypeToString(c.type));
+
+    if (c.type == Model::DeviceConnection::ConnectionType::Tcp) {
+        if (QHostAddress(c.ipAddress).protocol() != QAbstractSocket::IPv4Protocol)
+            return QStringLiteral("ipAddress must be an IPv4 address");
+        if (c.tcpPort < 1 || c.tcpPort > 65535)
+            return QStringLiteral("tcpPort must be 1-65535");
+    }
+
+    // Station address range of each protocol: Modbus serial 1-247, the Modbus
+    // TCP unit ID 0-255, PC-Link two decimal digits.
+    int lo = 1, hi = 247;
+    if (c.protocol == P::ModbusTcp)                               { lo = 0; hi = 255; }
+    else if (c.protocol == P::PcLink || c.protocol == P::PcLinkSum) { lo = 0; hi = 99; }
+    if (c.slaveId < lo || c.slaveId > hi)
+        return QStringLiteral("slaveId must be %1-%2 for %3").arg(lo).arg(hi).arg(Model::protocolToString(c.protocol));
+
+    if (c.timeoutMs < 100 || c.timeoutMs > 60000)
+        return QStringLiteral("timeoutMs must be 100-60000");
+    if (d.polling.intervalMs < 100 || d.polling.intervalMs > 3600000)
+        return QStringLiteral("intervalMs must be 100-3600000");
+    if (d.polling.retryCount < 0 || d.polling.retryCount > 10)
+        return QStringLiteral("retryCount must be 0-10");
+    return {};
+}
+
+// A failed device save: a taken deviceCode is the caller's mistake (409).
+static QHttpServerResponse deviceSaveError(const QString &error)
+{
+    QJsonObject err;
+    if (error.contains(QLatin1String("UNIQUE"), Qt::CaseInsensitive)) {
+        err["error"] = QStringLiteral("deviceCode already in use");
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Conflict);
+    }
+    err["error"] = error;
+    return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+}
+
 QHttpServerResponse ApiServer::handlePostDevice(const QHttpServerRequest &request)
 {
     if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)){
@@ -880,6 +947,11 @@ QHttpServerResponse ApiServer::handlePostDevice(const QHttpServerRequest &reques
 
     Model::DeviceConnection &conn = device.connection;
     const QString connTypeStr = body.value("connType").toString(QStringLiteral("serial")).toLower();
+    if (!isConnTypeName(connTypeStr)) {
+        QJsonObject err;
+        err["error"] = QStringLiteral("connType must be 'serial' or 'tcp'");
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
 
     conn.type      = Model::connectionTypeFromString(connTypeStr);
     conn.ipAddress = body.value("ipAddress").toString(conn.ipAddress);
@@ -916,12 +988,16 @@ QHttpServerResponse ApiServer::handlePostDevice(const QHttpServerRequest &reques
         body.value("pollMode").toString(QStringLiteral("auto")));
     device.enabled            = body.value("enabled").toBool(true);
 
+    if (const QString bad = checkDevice(device); !bad.isEmpty()) {
+        QJsonObject err;
+        err["error"] = bad;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
+
     QString error;
     if (!syncAddDevice(device, error)) {
         Util::Logger::error(QStringLiteral("addDevice failed: %1").arg(error));
-        QJsonObject err;
-        err["error"] = error;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        return deviceSaveError(error);
     }
 
     Util::Logger::info(QStringLiteral("Device added: %1").arg(device.name));
@@ -984,8 +1060,15 @@ QHttpServerResponse ApiServer::handlePutDevice(const QHttpServerRequest &request
         }
     }
 
-    if (body.contains("connType"))
-        device.connection.type = Model::connectionTypeFromString(body.value("connType").toString().toLower());
+    if (body.contains("connType")) {
+        const QString connTypeStr = body.value("connType").toString().toLower();
+        if (!isConnTypeName(connTypeStr)) {
+            QJsonObject err;
+            err["error"] = QStringLiteral("connType must be 'serial' or 'tcp'");
+            return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+        }
+        device.connection.type = Model::connectionTypeFromString(connTypeStr);
+    }
 
     if (body.contains("protocol")) {
         const QString protocolStr = body.value("protocol").toString().toLower();
@@ -999,13 +1082,16 @@ QHttpServerResponse ApiServer::handlePutDevice(const QHttpServerRequest &request
         }
     }
 
+    if (const QString bad = checkDevice(device); !bad.isEmpty()) {
+        QJsonObject err;
+        err["error"] = bad;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
+
     QString error;
     if (!syncUpdateDevice(device, error)) {
         Util::Logger::error(QStringLiteral("updateDevice failed: %1").arg(error));
-        QJsonObject err;
-        err["error"] = error;
-
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        return deviceSaveError(error);
     }
 
     Util::Logger::info(QStringLiteral("Device updated: id=%1").arg(deviceId));
@@ -1084,6 +1170,30 @@ QHttpServerResponse ApiServer::handleGetRegisters(const QHttpServerRequest &requ
     return QHttpServerResponse(resp);
 }
 
+// Modbus writes only coils and holding registers; input registers and discrete
+// inputs are read-only whatever the register or tag says.
+static bool isWritableRegister(const Model::RegisterConfig &reg)
+{
+    return !reg.readOnly
+        && (reg.type == Model::RegisterType::Coil || reg.type == Model::RegisterType::HoldingRegister);
+}
+
+// Register checks shared by POST and PUT. Returns the reason, or an empty string.
+static QString checkRegister(const Model::RegisterConfig &r)
+{
+    if (r.length < 1 || r.length > 4)
+        return QStringLiteral("length must be 1-4");
+    if (r.localAddress < 0 || r.localAddress > 65535)
+        return QStringLiteral("localAddress must be 0-65535");
+    if (r.unifiedAddress >= 0
+        && (r.unifiedAddress < Model::kManualUnifiedIdMin || r.unifiedAddress > Model::kManualUnifiedIdMax))
+        return QStringLiteral("Manual unifiedAddress must be %1-%2")
+            .arg(Model::kManualUnifiedIdMin).arg(Model::kManualUnifiedIdMax);
+    if (!std::isfinite(r.scale) || r.scale == 0.0)
+        return QStringLiteral("scale must be a non-zero number");
+    return {};
+}
+
 QHttpServerResponse ApiServer::handlePostRegister(const QHttpServerRequest &request,
                                                   const QString &deviceId)
 {
@@ -1131,20 +1241,19 @@ QHttpServerResponse ApiServer::handlePostRegister(const QHttpServerRequest &requ
     if (body.contains("maxValue"))
         config.maxValue = body.value("maxValue").toDouble();
 
-    if (body.contains("unifiedAddress")) {
-        const int uid = body.value("unifiedAddress").toInt(-1);
-        if (uid >= 0 && uid < Model::kManualUnifiedIdMin) {
-            QJsonObject err;
-            err["error"] = QStringLiteral("Manual unifiedAddress must be >= %1").arg(Model::kManualUnifiedIdMin);
-            return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
-        }
-        config.unifiedAddress = uid;
-    }
+    if (body.contains("unifiedAddress"))
+        config.unifiedAddress = body.value("unifiedAddress").toInt(-1);
 
     if (config.type == Model::RegisterType::Unknown) {
         QJsonObject err;
         err["error"] = QStringLiteral("Unknown register type: %1").arg(typeStr);
 
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
+
+    if (const QString bad = checkRegister(config); !bad.isEmpty()) {
+        QJsonObject err;
+        err["error"] = bad;
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
     }
 
@@ -1231,16 +1340,18 @@ QHttpServerResponse ApiServer::handlePutRegister(const QHttpServerRequest &reque
     config.minValue          = body.contains("minValue") ? body.value("minValue").toDouble() : existing.minValue;
     config.maxValue          = body.contains("maxValue") ? body.value("maxValue").toDouble() : existing.maxValue;
 
-    if (body.contains("unifiedAddress")) {
-        const int uid = body.value("unifiedAddress").toInt(existing.unifiedAddress);
-        if (uid >= 0 && uid < Model::kManualUnifiedIdMin) {
-            QJsonObject err;
-            err["error"] = QStringLiteral("Manual unifiedAddress must be >= %1").arg(Model::kManualUnifiedIdMin);
-            return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
-        }
-        config.unifiedAddress = uid;
-    } else {
-        config.unifiedAddress = existing.unifiedAddress;
+    // Only a new manual address is range-checked; an address the register
+    // already has (often auto-assigned, below the manual range) is kept as is.
+    config.unifiedAddress = body.contains("unifiedAddress")
+                                ? body.value("unifiedAddress").toInt(existing.unifiedAddress)
+                                : existing.unifiedAddress;
+    Model::RegisterConfig checked = config;
+    if (checked.unifiedAddress == existing.unifiedAddress)
+        checked.unifiedAddress = -1;
+    if (const QString bad = checkRegister(checked); !bad.isEmpty()) {
+        QJsonObject err;
+        err["error"] = bad;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
     }
 
     QString error;
@@ -1327,7 +1438,7 @@ QHttpServerResponse ApiServer::handleWriteRegister(const QHttpServerRequest &req
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::NotFound);
     }
 
-    if (reg.readOnly) {
+    if (!isWritableRegister(reg)) {
         QJsonObject err;
         err["error"] = QStringLiteral("Register is read-only: %1").arg(reg.tagName);
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
@@ -1340,16 +1451,54 @@ QHttpServerResponse ApiServer::handleWriteRegister(const QHttpServerRequest &req
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Conflict);
     }
 
+    //-----------------------------------------------------------//
+    // One raw word per register word (one 0/1 per coil bit), each
+    // an integer in range. Nothing is cut or rounded: a value the
+    // device would not get exactly is refused.
+    //-----------------------------------------------------------//
+    const bool isCoil = (reg.type == Model::RegisterType::Coil);
+    const int  maxRaw = isCoil ? 1 : 65535;
     const QJsonArray rawArr = body.value("rawValues").toArray();
+    if (rawArr.size() != reg.length) {
+        QJsonObject err;
+        err["error"] = QStringLiteral("rawValues must have %1 value(s) for %2").arg(reg.length).arg(reg.tagName);
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
     QVector<quint16> rawValues;
-    for (const QJsonValue &v : rawArr)
-        rawValues.append(static_cast<quint16>(v.toInt()));
+    for (const QJsonValue &v : rawArr) {
+        const double d = v.toDouble(-1.0);
+        if (!v.isDouble() || d != std::floor(d) || d < 0 || d > maxRaw) {
+            QJsonObject err;
+            err["error"] = isCoil ? QStringLiteral("rawValues must be 0 or 1 for a coil")
+                                  : QStringLiteral("rawValues must be integers from 0 to 65535");
+            return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+        }
+        rawValues.append(static_cast<quint16>(d));
+    }
+
+    //-----------------------------------------------------------//
+    // Range check on a one-word value, in display units (the
+    // register's min/max), as the HMI write does.
+    //-----------------------------------------------------------//
+    if (!isCoil && reg.length == 1) {
+        const double value = Hmi::toDisplay(QJsonValue(static_cast<int>(rawValues.first())), false,
+                                            reg.isSigned, reg.scale).toDouble();
+        if (value < reg.minValue || value > reg.maxValue) {
+            QJsonObject err;
+            err["error"] = QStringLiteral("value %1 is outside the allowed range of %2")
+                               .arg(Hmi::toText(value), reg.tagName);
+            err["min"]   = reg.minValue;
+            err["max"]   = reg.maxValue;
+            err["value"] = value;
+            return QHttpServerResponse(err, QHttpServerResponse::StatusCode::UnprocessableEntity);
+        }
+    }
 
     Model::WriteRequest req;
     req.config    = reg;
     req.rawValues = rawValues;
 
-    if (reg.type == Model::RegisterType::Coil) {
+    if (isCoil) {
         for (quint16 v : rawValues)
             req.coilValues.append(v != 0);
     }
@@ -1492,8 +1641,18 @@ QHttpServerResponse ApiServer::handleGetUsers(const QHttpServerRequest &request)
         return QHttpServerResponse(QHttpServerResponse::StatusCode::InternalServerError);
     }
 
+    // Only an admin manages accounts (user-management policy); other roles see
+    // just their own entry, which the web UI uses to learn the caller's role.
+    const QString caller = sessionUsername(request);
+    bool callerIsAdmin = false;
+    for (const Model::UserInfo &u : users)
+        if (u.username == caller)
+            callerIsAdmin = (u.role == Model::UserRole::Admin);
+
     QJsonArray arr;
     for (const Model::UserInfo &u : users) {
+        if (!callerIsAdmin && u.username != caller)
+            continue;
         QJsonObject obj;
         obj["id"]               = u.id;
         obj["username"]         = u.username;
@@ -1514,7 +1673,7 @@ QHttpServerResponse ApiServer::handleGetUsers(const QHttpServerRequest &request)
 
 QHttpServerResponse ApiServer::handlePostUser(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
@@ -1599,7 +1758,7 @@ QHttpServerResponse ApiServer::handlePostUser(const QHttpServerRequest &request)
 QHttpServerResponse ApiServer::handleDeleteUser(const QHttpServerRequest &request,
                                                 const QString &username)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     QString error;
     bool found = false;
@@ -1649,7 +1808,7 @@ QString ApiServer::sessionUsername(const QHttpServerRequest &request) const
 QHttpServerResponse ApiServer::handlePutUser(const QHttpServerRequest &request,
                                               const QString &username)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
 
@@ -1841,7 +2000,7 @@ QHttpServerResponse ApiServer::handlePutUserPassword(const QHttpServerRequest &r
 QHttpServerResponse ApiServer::handlePutUserStatus(const QHttpServerRequest &request,
                                                     const QString &username)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
@@ -1922,7 +2081,7 @@ QHttpServerResponse ApiServer::handlePutUserStatus(const QHttpServerRequest &req
 
 QHttpServerResponse ApiServer::handleGetLoginHistory(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QUrlQuery query(request.query());
 
@@ -1967,7 +2126,7 @@ QHttpServerResponse ApiServer::handleGetLoginHistory(const QHttpServerRequest &r
 
 QHttpServerResponse ApiServer::handleDeleteLoginHistory(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QUrlQuery query(request.query());
     const QString username = query.queryItemValue(QStringLiteral("username"));
@@ -1993,7 +2152,7 @@ QHttpServerResponse ApiServer::handleDeleteLoginHistory(const QHttpServerRequest
 
 QHttpServerResponse ApiServer::handleGetSecurityPolicy(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     // Read the file, not SystemConfig: SystemConfig is loaded once at boot and
     // does not see PUT /api/users/security-policy.
@@ -2009,7 +2168,7 @@ QHttpServerResponse ApiServer::handleGetSecurityPolicy(const QHttpServerRequest 
 
 QHttpServerResponse ApiServer::handlePutSecurityPolicy(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
@@ -2146,7 +2305,7 @@ QHttpServerResponse ApiServer::handleGetConfig(const QHttpServerRequest &request
 
 QHttpServerResponse ApiServer::handlePostConfigReset(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const AppConfig defaults = factoryDefaultConfig();
 
@@ -2218,10 +2377,17 @@ QHttpServerResponse ApiServer::handlePutConfigSerial(const QHttpServerRequest &r
     const QJsonObject body = doc.object();
     AppConfig config = loadConfig(QStringLiteral(SR_CONFIG_FILE));
 
-    if (body.contains(QLatin1String("baudRate"))) config.rs485.baudRate = body.value(QLatin1String("baudRate")).toInt();
-    if (body.contains(QLatin1String("dataBits"))) config.rs485.dataBits = body.value(QLatin1String("dataBits")).toInt();
+    // A non-number becomes -1 and a non-string "", so the check below rejects it.
+    if (body.contains(QLatin1String("baudRate"))) config.rs485.baudRate = body.value(QLatin1String("baudRate")).toInt(-1);
+    if (body.contains(QLatin1String("dataBits"))) config.rs485.dataBits = body.value(QLatin1String("dataBits")).toInt(-1);
     if (body.contains(QLatin1String("parity")))   config.rs485.parity   = body.value(QLatin1String("parity")).toString();
-    if (body.contains(QLatin1String("stopBits"))) config.rs485.stopBits = body.value(QLatin1String("stopBits")).toInt();
+    if (body.contains(QLatin1String("stopBits"))) config.rs485.stopBits = body.value(QLatin1String("stopBits")).toInt(-1);
+
+    if (const QString bad = checkSerialConfig(config.rs485); !bad.isEmpty()) {
+        QJsonObject err;
+        err[QLatin1String("error")] = bad;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
 
     QString saveError;
     if (!saveConfig(QStringLiteral(SR_CONFIG_FILE), config, saveError)) {
@@ -2239,7 +2405,7 @@ QHttpServerResponse ApiServer::handlePutConfigSerial(const QHttpServerRequest &r
 
 QHttpServerResponse ApiServer::handlePutConfigSystem(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
@@ -2248,8 +2414,21 @@ QHttpServerResponse ApiServer::handlePutConfigSystem(const QHttpServerRequest &r
     const QJsonObject body = doc.object();
     AppConfig config = loadConfig(QStringLiteral(SR_CONFIG_FILE));
 
-    if (body.contains(QLatin1String("hostname")))  config.system.hostname  = body.value(QLatin1String("hostname")).toString();
-    if (body.contains(QLatin1String("ntpServer"))) config.system.ntpServer = body.value(QLatin1String("ntpServer")).toString();
+    if (body.contains(QLatin1String("hostname")))  config.system.hostname  = body.value(QLatin1String("hostname")).toString().trimmed();
+    if (body.contains(QLatin1String("ntpServer"))) config.system.ntpServer = body.value(QLatin1String("ntpServer")).toString().trimmed();
+
+    // Check only what the request sets, so an odd stored value does not block
+    // changing the other field.
+    QString bad;
+    if (body.contains(QLatin1String("hostname")))
+        bad = checkHostname(config.system.hostname);
+    if (bad.isEmpty() && body.contains(QLatin1String("ntpServer")))
+        bad = checkNtpServer(config.system.ntpServer);
+    if (!bad.isEmpty()) {
+        QJsonObject err;
+        err[QLatin1String("error")] = bad;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
+    }
 
     QString saveError;
     if (!saveConfig(QStringLiteral(SR_CONFIG_FILE), config, saveError)) {
@@ -2267,7 +2446,7 @@ QHttpServerResponse ApiServer::handlePutConfigSystem(const QHttpServerRequest &r
 
 QHttpServerResponse ApiServer::handlePutConfigModbusServer(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
@@ -2381,7 +2560,7 @@ QHttpServerResponse ApiServer::handleGetSystemInfo(const QHttpServerRequest &req
 
 QHttpServerResponse ApiServer::handlePostRestart(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     Util::Logger::info(QStringLiteral("System restart requested via API."));
 
@@ -2612,14 +2791,18 @@ QHttpServerResponse ApiServer::handleRestoreApply(const QHttpServerRequest &requ
     options.hmi       = optJson[QLatin1String("hmi")].toBool(true);
 
     bool restartRequired = false;
+    bool rejected        = false;
     QString applyError;
     const bool ok = Maintenance::RestoreManager::apply(
-        restoreId, options, m_db, m_pollingManager, restartRequired, applyError);
+        restoreId, options, m_db, m_pollingManager, restartRequired, applyError, rejected);
 
     if (!ok) {
         QJsonObject err;
         err[QLatin1String("error")] = applyError;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        if (!rejected)
+            err[QLatin1String("restartRequired")] = restartRequired;
+        return QHttpServerResponse(err, rejected ? QHttpServerResponse::StatusCode::BadRequest
+                                                 : QHttpServerResponse::StatusCode::InternalServerError);
     }
 
     Util::Logger::info(
@@ -2809,7 +2992,7 @@ QHttpServerResponse ApiServer::handleGetSystemTime(const QHttpServerRequest &req
 // ---------------------------------------------------------------------------
 QHttpServerResponse ApiServer::handlePutSystemNtp(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject() || !doc.object().contains(QLatin1String("enabled"))) {
@@ -2849,7 +3032,7 @@ QHttpServerResponse ApiServer::handlePutSystemNtp(const QHttpServerRequest &requ
 // ---------------------------------------------------------------------------
 QHttpServerResponse ApiServer::handlePutSystemTimezone(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject() || !doc.object().contains(QLatin1String("timezone"))) {
@@ -2887,7 +3070,7 @@ QHttpServerResponse ApiServer::handlePutSystemTimezone(const QHttpServerRequest 
 // ---------------------------------------------------------------------------
 QHttpServerResponse ApiServer::handlePutSystemTime(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     // Check NTP status first
     QProcess check;
@@ -3360,6 +3543,15 @@ static bool isBoolRegister(const Model::RegisterConfig &reg)
     return reg.type == Model::RegisterType::Coil || reg.type == Model::RegisterType::DiscreteInput;
 }
 
+// "r" or "rw" for a register tag: the tag's own access, narrowed to "r" when
+// the register cannot be written.
+static QString registerTagAccess(const Model::HmiTag &tag, const Model::RegisterConfig &reg)
+{
+    if (!isWritableRegister(reg))
+        return QStringLiteral("r");
+    return tag.access.isEmpty() ? QStringLiteral("rw") : tag.access;
+}
+
 static Hmi::Quality toHmiQuality(Model::DataQuality q)
 {
     switch (q) {
@@ -3721,7 +3913,7 @@ QHttpServerResponse ApiServer::handleGetHmiValues(const QHttpServerRequest &requ
         val[QLatin1String("raw")]      = s.raw;
         val[QLatin1String("q")]        = DataCollection::Model::dataQualityToString(s.q);
         val[QLatin1String("unit")]     = t.unit.isEmpty()   ? s.reg.unit   : t.unit;
-        val[QLatin1String("access")]   = t.access.isEmpty() ? (s.reg.readOnly ? QLatin1String("r") : QLatin1String("rw")) : t.access;
+        val[QLatin1String("access")]   = registerTagAccess(t, s.reg);
 
         values[t.id] = val;
     }
@@ -3952,10 +4144,7 @@ QHttpServerResponse ApiServer::handlePostHmiWrite(const QHttpServerRequest &requ
     }
 
     // access check
-    const QString effectiveAccess = tag.access.isEmpty()
-                                    ? (reg.readOnly ? QLatin1String("r") : QLatin1String("rw"))
-                                    : tag.access;
-    if (effectiveAccess == QLatin1String("r")) {
+    if (registerTagAccess(tag, reg) == QLatin1String("r")) {
         QJsonObject e; e[QLatin1String("error")] =
             QStringLiteral("HMI tag '%1' is read-only").arg(tagId);
         return QHttpServerResponse(e, QHttpServerResponse::StatusCode::MethodNotAllowed);
@@ -4986,7 +5175,7 @@ QHttpServerResponse ApiServer::handlePutTrendConfig(const QHttpServerRequest &re
 // ---------------------------------------------------------------------------
 QHttpServerResponse ApiServer::handlePostTfileStart(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
     if (!m_trendFileRecorder) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("TrendFileRecorder not available");
@@ -5021,7 +5210,7 @@ QHttpServerResponse ApiServer::handlePostTfileStart(const QHttpServerRequest &re
 // ---------------------------------------------------------------------------
 QHttpServerResponse ApiServer::handlePostTfileStop(const QHttpServerRequest &request)
 {
-if (auto err = requireAuth(request)) return std::move(*err);
+if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
     if (!m_trendFileRecorder) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("TrendFileRecorder not available");
@@ -5097,7 +5286,7 @@ QHttpServerResponse ApiServer::handleGetTfileFiles(const QHttpServerRequest &req
 QHttpServerResponse ApiServer::handleDeleteTfileFile(const QHttpServerRequest &request,
                                                      const QString &filename)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
     // Reject path traversal
     if (filename.contains(QLatin1Char('/')) || filename.contains(QLatin1String(".."))) {

@@ -1,7 +1,10 @@
 #include "AppConfig.h"
 
 #include <QDate>
+#include <QHostAddress>
+#include <QRegularExpression>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -53,16 +56,16 @@ AppConfig loadConfig(const QString &filePath)
 
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly)) {
-        qWarning() << "Config file not found, using defaults:" << filePath;
-        return config;
+        qWarning() << "Config file not found, using factory defaults:" << filePath;
+        return factoryDefaultConfig();
     }
 
     const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
     file.close();
 
     if (!doc.isObject()) {
-        qWarning() << "Invalid JSON config file:" << filePath;
-        return config;
+        qWarning() << "Invalid JSON config file, using factory defaults:" << filePath;
+        return factoryDefaultConfig();
     }
 
     const QJsonObject root = doc.object();
@@ -132,8 +135,6 @@ AppConfig loadConfig(const QString &filePath)
 // ---------------------------------------------------------------------------
 bool saveConfig(const QString &filePath, const AppConfig &config, QString &error)
 {
-    Util::Logger::info(QStringLiteral("Updated system config file"));
-
     QJsonObject serial;
     serial[QLatin1String("device")]   = config.rs485.device;
     serial[QLatin1String("baudRate")] = config.rs485.baudRate;
@@ -185,13 +186,93 @@ bool saveConfig(const QString &filePath, const AppConfig &config, QString &error
     root[QLatin1String("trend")]          = tr;
     root[QLatin1String("hmi")]            = hmi;
 
-    QFile file(filePath);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        error = QStringLiteral("Cannot open config file for writing: %1").arg(filePath);
+    //-----------------------------------------------------------//
+    // Write a temporary file, flush it to flash and rename it over
+    // the old one, so a power cut leaves either the old or the new
+    // file, never a truncated one.
+    //-----------------------------------------------------------//
+    const QByteArray data = QJsonDocument(root).toJson(QJsonDocument::Indented);
+    QSaveFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly)) {
+        error = QStringLiteral("Cannot open config file for writing: %1 (%2)").arg(filePath, file.errorString());
+        return false;
+    }
+    if (file.write(data) != data.size() || !file.commit()) {
+        error = QStringLiteral("Cannot write config file: %1 (%2)").arg(filePath, file.errorString());
+        file.cancelWriting();
         return false;
     }
 
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    file.close();
+    Util::Logger::info(QStringLiteral("Updated system config file"));
     return true;
+}
+
+bool isConfigFileReadable(const QString &filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    return QJsonDocument::fromJson(file.readAll()).isObject();
+}
+
+// ---------------------------------------------------------------------------
+// Value checks (API and restore)
+// ---------------------------------------------------------------------------
+QString checkSerialConfig(const Rs485Config &serial)
+{
+    static const QList<int> kBaudRates = { 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200 };
+    if (!kBaudRates.contains(serial.baudRate))
+        return QStringLiteral("baudRate must be one of 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200");
+    if (serial.dataBits != 7 && serial.dataBits != 8)
+        return QStringLiteral("dataBits must be 7 or 8");
+    if (serial.stopBits != 1 && serial.stopBits != 2)
+        return QStringLiteral("stopBits must be 1 or 2");
+    if (serial.parity != QLatin1String("none") && serial.parity != QLatin1String("even")
+        && serial.parity != QLatin1String("odd"))
+        return QStringLiteral("parity must be none, even or odd");
+    return {};
+}
+
+// A host name (letters, digits, '-' and '.') or an IP address. The value is
+// written into /etc/ntp.conf, so nothing else may get through.
+QString checkNtpServer(const QString &server)
+{
+    static const QRegularExpression kHostName(
+        QStringLiteral("^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                       "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"));
+    if (QHostAddress().setAddress(server) || kHostName.match(server).hasMatch())
+        return {};
+    return QStringLiteral("ntpServer must be a host name or an IP address");
+}
+
+// The host name is only a label (backup file names, restore notices); it is not
+// applied to the OS. Keep it short and printable.
+QString checkHostname(const QString &hostname)
+{
+    if (hostname.trimmed().isEmpty() || hostname.size() > 63)
+        return QStringLiteral("hostname must be 1-63 characters");
+    for (const QChar c : hostname)
+        if (!c.isPrint())
+            return QStringLiteral("hostname must not contain control characters");
+    return {};
+}
+
+QString checkModbusServerConfig(const ModbusServerConfig &modbusServer)
+{
+    if (modbusServer.port < 1)
+        return QStringLiteral("port must be 1-65535");
+    if (modbusServer.slaveId < 1 || modbusServer.slaveId > 247)
+        return QStringLiteral("slaveId must be 1-247");
+    return {};
+}
+
+QString checkLoginSecurity(const LoginSecurityConfig &loginSecurity)
+{
+    if (loginSecurity.maxFailedAttempts < 1 || loginSecurity.maxFailedAttempts > 20)
+        return QStringLiteral("maxFailedAttempts must be 1-20");
+    if (loginSecurity.sessionTimeoutMinutes < 1 || loginSecurity.sessionTimeoutMinutes > 1440)
+        return QStringLiteral("sessionTimeoutMinutes must be 1-1440");
+    if (loginSecurity.minPasswordLength < 4 || loginSecurity.minPasswordLength > 32)
+        return QStringLiteral("minPasswordLength must be 4-32");
+    return {};
 }

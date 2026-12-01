@@ -92,3 +92,15 @@ bool      saveConfig(const QString &filePath, const AppConfig &config, QString &
 
 AppConfig factoryDefaultConfig();
 bool      factoryReset(const QString &filePath, QString &error);
+
+// True when the file opens and holds a JSON object. A file that fails this is
+// set aside at startup and replaced with factory defaults.
+bool      isConfigFileReadable(const QString &filePath);
+
+// Checks for values set through the API or taken from a restored backup.
+// Each returns an empty string when the value is acceptable, otherwise the reason.
+QString   checkSerialConfig(const Rs485Config &serial);
+QString   checkNtpServer(const QString &server);
+QString   checkHostname(const QString &hostname);
+QString   checkModbusServerConfig(const ModbusServerConfig &modbusServer);
+QString   checkLoginSecurity(const LoginSecurityConfig &loginSecurity);
