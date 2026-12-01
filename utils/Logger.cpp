@@ -186,6 +186,27 @@ int Logger::maxLogRows()
     return s_instance ? s_instance->m_maxLogRows : 0;
 }
 
+// ── Query bounds ─────────────────────────────────────────────────────────────
+// Timestamps are stored as "yyyy-MM-dd HH:mm:ss" and compared as text.
+// A bound may come as a date, "yyyy-MM-ddTHH:mm" or "yyyy-MM-ddTHH:mm:ss":
+// the 'T' becomes a space, and an upper bound without seconds or time
+// covers the rest of that minute or day (to=2026-12-01 includes that day).
+static QString timestampBound(const QString &value, bool upper)
+{
+    if (value.isEmpty())
+        return value;
+    QString v = value;
+    if (v.size() > 10 && v.at(10) == QLatin1Char('T'))
+        v[10] = QLatin1Char(' ');
+    if (upper) {
+        if (v.size() == 10)
+            v += QStringLiteral(" 23:59:59");
+        else if (v.size() == 16)
+            v += QStringLiteral(":59");
+    }
+    return v;
+}
+
 // ── fetch() — opens a per-calling-thread read connection ────────────────────
 
 static QSqlDatabase openFetchConnection(const QString &dbPath, QString &error)
@@ -233,8 +254,8 @@ QList<LogEntry> Logger::fetch(int limit,
     QSqlQuery q(db);
     q.prepare(sql);
     if (!level.isEmpty()) q.bindValue(QStringLiteral(":level"), logLevelToString(logLevelFromString(level)));
-    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  from);
-    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    to);
+    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  timestampBound(from, false));
+    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    timestampBound(to, true));
     q.bindValue(QStringLiteral(":limit"),  qMax(1, limit));
     q.bindValue(QStringLiteral(":offset"), qMax(0, offset));
 
@@ -281,8 +302,8 @@ qint64 Logger::count(const QString &level,
     QSqlQuery q(db);
     q.prepare(sql);
     if (!level.isEmpty()) q.bindValue(QStringLiteral(":level"), logLevelToString(logLevelFromString(level)));
-    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  from);
-    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    to);
+    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  timestampBound(from, false));
+    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    timestampBound(to, true));
 
     if (!q.exec() || !q.next()) {
         error = q.lastError().text();
