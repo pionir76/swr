@@ -3,6 +3,7 @@
 #include <QSaveFile>
 #include <QProcess>
 #include <QSocketNotifier>
+#include <QTimer>
 
 #include <csignal>
 #include <sys/socket.h>
@@ -12,6 +13,7 @@
 #include "config/SystemConfig.h"
 #include "utils/Logger.h"
 #include "utils/BuildInfo.h"
+#include "utils/FrontPanel.h"
 
 #include "data_collection/database/DeviceDatabase.h"
 #include "data_collection/store/RegisterTable.h"
@@ -307,6 +309,35 @@ int main(int argc, char *argv[])
         Util::Logger::error(QStringLiteral("Failed to start API server: %1").arg(apiError));
     }
 
+    //-----------------------------------------------------------------//
+    // Front panel: NG/OK lamps and the reset switch
+    //-----------------------------------------------------------------//
+    Util::FrontPanel frontPanel(deviceList, &pollingManager);
+    QObject::connect(&modbusTcpServer, &ModbusServer::ModbusTcpServer::requestServed,
+                     &frontPanel, &Util::FrontPanel::onActivity);
+
+    // Holding the reset switch does what the web factory reset does,
+    // then restarts the application (systemd starts it again).
+    QObject::connect(&frontPanel, &Util::FrontPanel::resetHeld, &app, [&]() {
+        Util::Logger::warning(QStringLiteral("Reset switch held %1 s: factory reset")
+                                  .arg(Util::FrontPanel::kResetHoldMs / 1000));
+        frontPanel.indicateReset();
+        pollingManager.stop();
+
+        int ended = 0;
+        QString resetError;
+        if (!apiServer.factoryReset(QStringLiteral("reset switch"), QString(), ended, resetError)) {
+            // Nothing was reset (config is put back if the database step fails).
+            QString pollError;
+            if (!pollingManager.start(pollError))
+                Util::Logger::error(QStringLiteral("Failed to restart polling: %1").arg(pollError));
+            return;
+        }
+        // Let the lamps finish the reset blink, then restart.
+        QTimer::singleShot(1500, &app, []() { QCoreApplication::exit(0); });
+    });
+    frontPanel.start();
+
     const int result = app.exec();
 
     //-----------------------------------------------------------//
@@ -314,6 +345,7 @@ int main(int argc, char *argv[])
     // polling, then flush the log queue last so every message above
     // reaches the log database.
     //-----------------------------------------------------------//
+    frontPanel.stop();
     trendFileRecorder.stop();
     modbusTcpServer.stop();
     pollingManager.stop();

@@ -33,6 +33,7 @@ public:
     QStringList connectedClients() const;
 
 signals:
+    void requestServed();   // a master's read or write request reached the register map
     void writeRequested(int unifiedId, double value);
     void serverError(const QString &message);
     void connectionCountChanged(int count);

@@ -105,6 +105,7 @@ add_executable(swr
   utils/NetworkPorts.h utils/NetworkPorts.cpp
   utils/PasswordHash.h utils/PasswordHash.cpp
   utils/BuildInfo.h utils/BuildInfo.cpp
+  utils/FrontPanel.h utils/FrontPanel.cpp
   modbus_server/ModbusTcpServer.h modbus_server/ModbusTcpServer.cpp
   maintenance/BackupModels.h
   maintenance/BackupManager.h maintenance/BackupManager.cpp

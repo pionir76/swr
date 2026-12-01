@@ -35,6 +35,12 @@ public:
     bool start(quint16 port, QString& error);
     void stop();
 
+    // Factory reset of config, database, trend recording, sessions and logs.
+    // Polling must be stopped first; a restart is needed afterwards.
+    // keepToken names the one session to keep (empty: end every session).
+    bool factoryReset(const QString &requestedBy, const QString &keepToken,
+                      int &endedSessions, QString &error);
+
 private:
     enum class RequiredRole { Any, ManagerOrAbove, AdminOnly };
 

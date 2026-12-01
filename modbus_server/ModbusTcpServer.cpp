@@ -26,10 +26,12 @@ public:
 
     std::function<quint16(int)> readFn;  // addr(=unifiedAddress) → raw quint16
     std::function<bool(const QModbusDataUnit &)> writeFn;
+    std::function<void()> activityFn;   // once per read or write request
 
     bool readData(QModbusDataUnit *unit) const override
     {
         if (!unit || !readFn) return false;
+        if (activityFn) activityFn();
         for (int i = 0; i < static_cast<int>(unit->valueCount()); ++i)
             unit->setValue(i, readFn(unit->startAddress() + i));
         return true;
@@ -43,6 +45,7 @@ public:
     //-----------------------------------------------------------//
     bool writeData(const QModbusDataUnit &unit) override
     {
+        if (activityFn) activityFn();
         return writeFn ? writeFn(unit) : false;
     }
 
@@ -134,6 +137,7 @@ bool ModbusTcpServer::start(quint16 port, int slaveId, QString &error)
     server->setConnectionParameter(QModbusDevice::NetworkAddressParameter, QStringLiteral("0.0.0.0"));
 
     server->writeFn = [this](const QModbusDataUnit &unit) { return forwardWrite(unit); };
+    server->activityFn = [this]() { emit requestServed(); };
 
     connect(server, &QModbusDevice::errorOccurred,
             this, [this, server](QModbusDevice::Error) {

@@ -80,6 +80,9 @@
   - 시각, NTP, 시간대 설정(작업 스레드에서 실행)
   - 리소스·포트 상태
   - 시스템 로그: SQLite, 최근 `SR_MAX_LOG_LINES`건
+- **전면 램프·리셋 스위치** (`utils/FrontPanel`, 사양은 `docs/spec/spec.md` §13·§14)
+  - NG·OK 램프로 폴링·통신 경보 상태와 상위 Modbus 활동을 보여 줍니다.
+  - 리셋 스위치를 10초 누르면 공장 초기화한 뒤 다시 시작합니다.
 - **종료**: SIGTERM을 받으면 트렌드 파일을 닫고, 폴링을 멈추고, 로그를 모두 쓴 뒤 끝납니다.
 
 ---
@@ -146,7 +149,7 @@ swr/
 ├── maintenance/                # 백업·복원
 ├── modbus_server/              # Modbus TCP 서버
 ├── TrendHandler/               # .tnd 파일 쓰기·녹화·읽기
-├── utils/                      # Logger, SystemMonitor, NetworkPorts, PasswordHash, BuildInfo
+├── utils/                      # Logger, SystemMonitor, NetworkPorts, PasswordHash, BuildInfo, FrontPanel
 ├── cmake/buildinfo.cmake       # 빌드 정보 생성
 ├── scripts/redeploy.sh         # 개발용: 빌드 + 장치 배포 + 재시작
 ├── test/hmi_expr/              # PC용 HMI 식 시험

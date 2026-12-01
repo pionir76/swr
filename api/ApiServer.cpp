@@ -2874,13 +2874,31 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Conflict);
     }
 
-    Util::Logger::info(QStringLiteral("Factory reset requested by %1").arg(caller));
+    QString error;
+    int ended = 0;
+    if (!factoryReset(caller, bearerToken(request), ended, error))
+        return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
 
-    auto fail = [](const QString &message) {
+    QJsonObject resp;
+    resp[QLatin1String("ok")]              = true;
+    resp[QLatin1String("restartRequired")] = true;
+    return QHttpServerResponse(resp);
+}
+
+//---------------------------------------------------------------------------//
+// Factory reset, shared by the API and the front-panel reset switch.
+// Polling must already be stopped. keepToken: the session that survives
+// (the API caller, so it can ask for the restart); empty ends all.
+//---------------------------------------------------------------------------//
+bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToken,
+                             int &endedSessions, QString &error)
+{
+    Util::Logger::info(QStringLiteral("Factory reset requested by %1").arg(requestedBy));
+
+    auto fail = [&error](const QString &message) {
+        error = message;
         Util::Logger::error(message);
-        QJsonObject err;
-        err[QLatin1String("error")] = message;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        return false;
     };
 
     //-----------------------------------------------------------------------//
@@ -2897,7 +2915,7 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
     }
 
     QString cfgErr;
-    if (!factoryReset(configPath, cfgErr))
+    if (!::factoryReset(configPath, cfgErr))
         return fail(QStringLiteral("Factory reset config failed: %1").arg(cfgErr));
 
     //-----------------------------------------------------------------------//
@@ -2924,10 +2942,9 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
 
     //-----------------------------------------------------------------------//
     // 4. Sessions: every other session belonged to a deleted user or to
-    //    admin under the old password. The caller keeps theirs so the
-    //    restart that follows can be requested.
+    //    admin under the old password.
     //-----------------------------------------------------------------------//
-    const int ended = removeOtherSessions(bearerToken(request));
+    endedSessions = removeOtherSessions(keepToken);
 
     //-----------------------------------------------------------------------//
     // 5. Logs last, so nothing above survives the reset.
@@ -2935,12 +2952,9 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
     QString logErr;
     Util::Logger::clearAll(logErr);
 
-    Util::Logger::info(QStringLiteral("Factory reset completed (%1 other session(s) ended)").arg(ended));
-
-    QJsonObject resp;
-    resp[QLatin1String("ok")]              = true;
-    resp[QLatin1String("restartRequired")] = true;
-    return QHttpServerResponse(resp);
+    Util::Logger::info(QStringLiteral("Factory reset completed by %1 (%2 other session(s) ended)")
+                           .arg(requestedBy).arg(endedSessions));
+    return true;
 }
 
 QHttpServerResponse ApiServer::handleGetSystemNetwork(const QHttpServerRequest &request)
