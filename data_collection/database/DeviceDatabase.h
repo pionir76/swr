@@ -21,6 +21,11 @@ void fillHmiParamTag(Model::HmiTag &tag, const Hmi::ParamDef &def);
 class DeviceDatabase
 {
 public:
+    // Password of the default admin account (id 0) on a new database and
+    // after a factory reset. Set directly, so the minimum length policy
+    // (applied to passwords set through the API) does not apply.
+    static inline const QString kDefaultAdminPassword = QStringLiteral("admin");
+
     DeviceDatabase();
     ~DeviceDatabase();
 

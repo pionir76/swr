@@ -612,7 +612,7 @@ bool DeviceDatabase::initSchema(QString& error)
 
     //-----------------------------------------------------------//
     // ensure default admin account exists
-    // set password to "1234" if not exists and id is 0
+    // with the default password if it does not exist (id 0)
     //-----------------------------------------------------------//
     QSqlQuery chk(db);
     chk.prepare(QStringLiteral("SELECT COUNT(*) FROM users WHERE username = 'admin'"));
@@ -623,7 +623,7 @@ bool DeviceDatabase::initSchema(QString& error)
     }
 
     if (chk.value(0).toInt() == 0) {
-        const QString hash = Util::hashPassword(QStringLiteral("1234"));
+        const QString hash = Util::hashPassword(kDefaultAdminPassword);
         QSqlQuery ins(db);
         ins.prepare(QStringLiteral(
             "INSERT INTO users "
@@ -2203,9 +2203,9 @@ bool DeviceDatabase::factoryReset(QString &error)
     }
 
     //----------------------------------------------------//
-    // Reset Admin Password to Default (1234)
+    // Reset Admin Password to Default (kDefaultAdminPassword)
     //----------------------------------------------------//
-    const QString hash = Util::hashPassword(QStringLiteral("1234"));
+    const QString hash = Util::hashPassword(kDefaultAdminPassword);
 
     q.prepare(QStringLiteral("UPDATE users SET password_hash=? WHERE id=0"));
     q.addBindValue(hash);
