@@ -14,7 +14,7 @@ bool ModbusASCIIClient::readWordArea(quint8 fc,int address, int count,
                                   QVector<quint16> &out, QString &error)
 {
     if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("ASCII: serial bus not open");
+        m_lastError = QStringLiteral("ASCII: serial bus not open"); m_silent = true;
         error = m_lastError;
         return false;
     }
@@ -39,7 +39,7 @@ bool ModbusASCIIClient::readBitArea(quint8 fc,int address, int count,
                                  QVector<bool> &out, QString &error)
 {
     if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("ASCII: serial bus not open");
+        m_lastError = QStringLiteral("ASCII: serial bus not open"); m_silent = true;
         error = m_lastError;
         return false;
     }
@@ -62,7 +62,7 @@ bool ModbusASCIIClient::readBitArea(quint8 fc,int address, int count,
 bool ModbusASCIIClient::writeWords(int address, const QVector<quint16> &values, QString &error)
 {
     if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("ASCII: serial bus not open");
+        m_lastError = QStringLiteral("ASCII: serial bus not open"); m_silent = true;
         error = m_lastError;
         return false;
     }
@@ -86,7 +86,7 @@ bool ModbusASCIIClient::writeWords(int address, const QVector<quint16> &values, 
 bool ModbusASCIIClient::writeBits(int address, const QVector<bool> &values, QString &error)
 {
     if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("ASCII: serial bus not open");
+        m_lastError = QStringLiteral("ASCII: serial bus not open"); m_silent = true;
         error = m_lastError;
         return false;
     }
@@ -213,19 +213,19 @@ bool ModbusASCIIClient::sendRequest(const QByteArray &request,
                                     QByteArray &responsePdu,
                                     QString &error)
 {
+    m_silent = false;
     m_bus.clearBuffers();
-    qDebug() << request;
 
     const qint64 written = m_bus.write(request);
     if (written != request.size() ||
         !m_bus.waitForBytesWritten(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 1000)) {
-        m_lastError = QStringLiteral("ASCII write failed: %1").arg(m_bus.errorString());
+        m_lastError = QStringLiteral("ASCII write failed: %1").arg(m_bus.errorString()); m_silent = true;
         error = m_lastError;
         return false;
     }
 
     if (!m_bus.waitForReadyRead(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000)) {
-        m_lastError = QStringLiteral("ASCII timeout waiting for response");
+        m_lastError = QStringLiteral("ASCII timeout waiting for response"); m_silent = true;
         error = m_lastError;
         return false;
     }

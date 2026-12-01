@@ -35,7 +35,7 @@ bool PcLinkSumTCPClient::connect()
         m_lastError = QStringLiteral("PCLink SUM: connect failed to %1:%2 — %3")
                           .arg(m_connection.ipAddress)
                           .arg(m_connection.tcpPort)
-                          .arg(m_socket.errorString());
+                          .arg(m_socket.errorString()); m_silent = true;
         return false;
     }
     return true;
@@ -58,7 +58,7 @@ bool PcLinkSumTCPClient::readWords(int address, int count,
                                     QVector<quint16> &out, QString &error)
 {
     if (!isConnected()) {
-        error = m_lastError = QStringLiteral("PCLink SUM: not connected");
+        error = m_lastError = QStringLiteral("PCLink SUM: not connected"); m_silent = true;
         return false;
     }
 
@@ -85,7 +85,7 @@ bool PcLinkSumTCPClient::writeWords(int address,
                                      const QVector<quint16> &values, QString &error)
 {
     if (!isConnected()) {
-        error = m_lastError = QStringLiteral("PCLink SUM: not connected");
+        error = m_lastError = QStringLiteral("PCLink SUM: not connected"); m_silent = true;
         return false;
     }
 
@@ -188,13 +188,17 @@ bool PcLinkSumTCPClient::sendRequest(const QByteArray &request,
         return false;
     };
 
+    m_silent = false;
+
     // Bytes left from an earlier exchange belong to no request.
     if (m_socket.bytesAvailable() > 0)
         m_socket.readAll();
 
     m_socket.write(request);
-    if (!m_socket.waitForBytesWritten(timeoutMs))
+    if (!m_socket.waitForBytesWritten(timeoutMs)) {
+        m_silent = true;
         return fail(QStringLiteral("PCLink SUM: write timeout"));
+    }
 
     //-----------------------------------------------------------//
     // A frame runs from STX to CR LF. Take the first one that comes
@@ -222,8 +226,10 @@ bool PcLinkSumTCPClient::sendRequest(const QByteArray &request,
             return fail(QStringLiteral("PCLink SUM: response too long"));
 
         const int remaining = timeoutMs - static_cast<int>(elapsed.elapsed());
-        if (remaining <= 0 || !m_socket.waitForReadyRead(remaining))
+        if (remaining <= 0 || !m_socket.waitForReadyRead(remaining)) {
+            m_silent = true;
             return fail(QStringLiteral("PCLink SUM: read timeout"));
+        }
         buffer += m_socket.readAll();
     }
 }

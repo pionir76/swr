@@ -72,14 +72,20 @@ bool PollingManager::start(QString& error)
     }
         
     m_running = true;
+    m_deviceList->setAcceptingWrites(true);
 
-    Util::Logger::info(QStringLiteral("Polling started. Total devices: %1").arg(devices.size()));
+    Util::Logger::info(QStringLiteral("Polling started. Enabled devices: %1 of %2")
+                           .arg(serialDevices.size() + tcpDevices.size()).arg(devices.size()));
     return true;
 }
 
 void PollingManager::stop()
 {
     if (!m_running) return;
+
+    // Writes still queued would otherwise go out, perhaps much later, on the
+    // next start.
+    m_deviceList->setAcceptingWrites(false);
 
     //-----------------------------------------------------------//
     // Signal every worker first, then wait, so the total wait is the

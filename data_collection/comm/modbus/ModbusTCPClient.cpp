@@ -23,7 +23,7 @@ bool ModbusTCPClient::connect()
 
     m_socket.connectToHost(m_connection.ipAddress, static_cast<quint16>(m_connection.tcpPort));
     if (!m_socket.waitForConnected(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 5000)) {
-        m_lastError = QStringLiteral("TCP connect failed: %1").arg(m_socket.errorString());
+        m_lastError = QStringLiteral("TCP connect failed: %1").arg(m_socket.errorString()); m_silent = true;
         return false;
     }
 
@@ -243,13 +243,17 @@ bool ModbusTCPClient::sendRequest(const QByteArray &request, QByteArray &respons
         return false;
     };
 
+    m_silent = false;
+
     // Bytes left from an earlier exchange belong to no request.
     if (m_socket.bytesAvailable() > 0)
         m_socket.readAll();
 
     m_socket.write(request);
-    if (!m_socket.waitForBytesWritten(timeoutMs))
+    if (!m_socket.waitForBytesWritten(timeoutMs)) {
+        m_silent = true;
         return fail(QStringLiteral("TCP write failed: %1").arg(m_socket.errorString()));
+    }
 
     //-----------------------------------------------------------//
     // Read whole frames (MBAP bytes [4..5] give the length of the
@@ -281,9 +285,11 @@ bool ModbusTCPClient::sendRequest(const QByteArray &request, QByteArray &respons
         }
 
         const int remaining = timeoutMs - static_cast<int>(elapsed.elapsed());
-        if (remaining <= 0 || !m_socket.waitForReadyRead(remaining))
+        if (remaining <= 0 || !m_socket.waitForReadyRead(remaining)) {
+            m_silent = buffer.isEmpty();
             return fail(buffer.isEmpty() ? QStringLiteral("TCP timeout waiting for response")
                                          : QStringLiteral("TCP response incomplete"));
+        }
         buffer.append(m_socket.readAll());
     }
 }

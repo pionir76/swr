@@ -84,6 +84,11 @@ private:
     std::atomic<bool> m_running{false};
     QMutex            m_mutex;
     QQueue<QueueEntry> m_queue;
+    int               m_dropped = 0;   // entries discarded because the queue was full
+
+    // Bound on entries waiting for the writer. The writer drains every 0.5 s,
+    // so this is only reached when the log DB cannot be written at all.
+    static constexpr int kMaxQueued = 2000;
 
     static Logger *s_instance;
 };

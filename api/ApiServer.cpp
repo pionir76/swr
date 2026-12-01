@@ -9,6 +9,7 @@
 #include "../data_collection/store/DeviceList.h"
 #include "../data_collection/polling/PollingManager.h"
 #include "../utils/Logger.h"
+#include "../utils/PasswordHash.h"
 #include "../utils/SystemMonitor.h"
 #include "../utils/NetworkPorts.h"
 #include "../TrendHandler/TrendFileRecorder.h"
@@ -30,8 +31,13 @@
 #include <QCryptographicHash>
 #include <QHostAddress>
 #include <QProcess>
+#include <QPromise>
+#include <QFuture>
+#include <QThreadPool>
 #include <QTcpServer>
 #include <QTimer>
+#include <QFile>
+#include <QSaveFile>
 #include <sys/statvfs.h>
 #include <cmath>
 #include <algorithm>
@@ -430,6 +436,18 @@ int ApiServer::removeUserSessions(const QString &username, const QString &except
         }
     }
     return removed;
+}
+
+int ApiServer::removeOtherSessions(const QString &exceptToken)
+{
+    QMutexLocker locker(&m_sessionMutex);
+    const int before = static_cast<int>(m_sessions.size());
+    const auto kept = m_sessions.value(exceptToken);
+    const bool hadCaller = m_sessions.contains(exceptToken);
+    m_sessions.clear();
+    if (hadCaller)
+        m_sessions.insert(exceptToken, kept);
+    return before - static_cast<int>(m_sessions.size());
 }
 
 void ApiServer::setSessionTimeout(int minutes)
@@ -1503,7 +1521,11 @@ QHttpServerResponse ApiServer::handleWriteRegister(const QHttpServerRequest &req
             req.coilValues.append(v != 0);
     }
 
-    m_deviceList->enqueueWrite(reg.deviceId, std::move(req));
+    if (!m_deviceList->enqueueWrite(reg.deviceId, std::move(req))) {
+        QJsonObject err;
+        err["error"] = QStringLiteral("polling stopped");
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Conflict);
+    }
 
     Util::Logger::info(QStringLiteral("Write enqueued: id=%1 tag=%2").arg(registerId).arg(reg.tagName));
     QJsonObject resp;
@@ -1730,8 +1752,7 @@ QHttpServerResponse ApiServer::handlePostUser(const QHttpServerRequest &request)
     user.username     = username;
     user.displayName  = displayName;
     user.description  = body.value("description").toString();
-    user.passwordHash = QString::fromLatin1(
-        QCryptographicHash::hash(password.toUtf8(), QCryptographicHash::Sha256).toHex());
+    user.passwordHash = Util::hashPassword(password);
     user.role         = Model::userRoleFromString(roleStr);
     user.status       = Model::UserStatus::Active;
 
@@ -1964,9 +1985,7 @@ QHttpServerResponse ApiServer::handlePutUserPassword(const QHttpServerRequest &r
             err[QLatin1String("error")] = QStringLiteral("currentPassword is required");
             return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
         }
-        const QString currentHash = QString::fromLatin1(
-            QCryptographicHash::hash(currentPassword.toUtf8(), QCryptographicHash::Sha256).toHex());
-        if (currentHash != user.passwordHash) {
+        if (!Util::verifyPassword(currentPassword, user.passwordHash)) {
             QJsonObject err;
             err[QLatin1String("error")] = QStringLiteral("Current password is incorrect");
             // 400, not 401: the web treats 401 as an expired session.
@@ -1974,8 +1993,7 @@ QHttpServerResponse ApiServer::handlePutUserPassword(const QHttpServerRequest &r
         }
     }
 
-    user.passwordHash = QString::fromLatin1(
-        QCryptographicHash::hash(newPassword.toUtf8(), QCryptographicHash::Sha256).toHex());
+    user.passwordHash = Util::hashPassword(newPassword);
 
     if (!m_db->updateUser(user, dbError)) {
         Util::Logger::error(QStringLiteral("updateUser (password) failed: %1").arg(dbError));
@@ -2831,35 +2849,66 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
 
     Util::Logger::info(QStringLiteral("Factory reset requested by %1").arg(caller));
 
+    auto fail = [](const QString &message) {
+        Util::Logger::error(message);
+        QJsonObject err;
+        err[QLatin1String("error")] = message;
+        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+    };
+
     //-----------------------------------------------------------------------//
-    // 1. Initialize DB
+    // 1. Config first: the save is atomic, and the old file is kept in
+    //    memory so it can be put back if the database step fails.
+    //    The reset is then all or nothing.
+    //-----------------------------------------------------------------------//
+    const QString configPath = QStringLiteral(SR_CONFIG_FILE);
+    QByteArray oldConfig;
+    {
+        QFile f(configPath);
+        if (f.open(QIODevice::ReadOnly))
+            oldConfig = f.readAll();
+    }
+
+    QString cfgErr;
+    if (!factoryReset(configPath, cfgErr))
+        return fail(QStringLiteral("Factory reset config failed: %1").arg(cfgErr));
+
+    //-----------------------------------------------------------------------//
+    // 2. Database (one transaction): devices, users but admin, login
+    //    history, HMI; admin password back to the default.
     //-----------------------------------------------------------------------//
     QString resetErr;
     if (!m_db->factoryReset(resetErr)) {
-        Util::Logger::error(QStringLiteral("Factory reset DB failed: %1").arg(resetErr));
-        QJsonObject err;
-        err[QLatin1String("error")] = resetErr;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        if (!oldConfig.isEmpty()) {
+            QSaveFile f(configPath);
+            if (!f.open(QIODevice::WriteOnly) || f.write(oldConfig) != oldConfig.size() || !f.commit())
+                Util::Logger::error(QStringLiteral("Factory reset: previous config not restored: %1")
+                                        .arg(f.errorString()));
+        }
+        return fail(QStringLiteral("Factory reset DB failed: %1").arg(resetErr));
     }
 
     //-----------------------------------------------------------------------//
-    // 2. Initialize Config
+    // 3. Trend recording: the reset clears the channels, so recording
+    //    stops and does not resume after the restart. Files are kept.
     //-----------------------------------------------------------------------//
-    QString cfgErr;
-    if (!factoryReset(QStringLiteral(SR_CONFIG_FILE), cfgErr)) {
-        Util::Logger::error(QStringLiteral("Factory reset config failed: %1").arg(cfgErr));
-        QJsonObject err;
-        err[QLatin1String("error")] = cfgErr;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
-    }
+    if (m_trendFileRecorder)
+        m_trendFileRecorder->stopByUser();
 
     //-----------------------------------------------------------------------//
-    // 3. Initialize Logs
+    // 4. Sessions: every other session belonged to a deleted user or to
+    //    admin under the old password. The caller keeps theirs so the
+    //    restart that follows can be requested.
+    //-----------------------------------------------------------------------//
+    const int ended = removeOtherSessions(bearerToken(request));
+
+    //-----------------------------------------------------------------------//
+    // 5. Logs last, so nothing above survives the reset.
     //-----------------------------------------------------------------------//
     QString logErr;
     Util::Logger::clearAll(logErr);
 
-    Util::Logger::info(QStringLiteral("Factory reset completed"));
+    Util::Logger::info(QStringLiteral("Factory reset completed (%1 other session(s) ended)").arg(ended));
 
     QJsonObject resp;
     resp[QLatin1String("ok")]              = true;
@@ -2949,190 +2998,225 @@ QHttpServerResponse ApiServer::handleGetSystemResources(const QHttpServerRequest
 }
 
 // ---------------------------------------------------------------------------
+//---------------------------------------------------------------------------//
+// timedatectl and hwclock can take seconds (set-ntp ~9s on this board). The
+// main thread's event loop also serves the Modbus TCP server, the trend
+// recorder and every other request, so these commands run on a small pool and
+// the handler returns a future. Authentication and input checks stay on the
+// main thread (they use the database connection, which belongs to it).
+//---------------------------------------------------------------------------//
+static QThreadPool &systemCommandPool()
+{
+    static QThreadPool pool;
+    pool.setMaxThreadCount(2);
+    return pool;
+}
+
+template <typename Work>
+static QFuture<QHttpServerResponse> runSystemCommand(Work work)
+{
+    auto promise = std::make_shared<QPromise<QHttpServerResponse>>();
+    QFuture<QHttpServerResponse> future = promise->future();
+    promise->start();
+    systemCommandPool().start([promise, work = std::move(work)]() mutable {
+        promise->addResult(work());
+        promise->finish();
+    });
+    return future;
+}
+
+static QFuture<QHttpServerResponse> readyResponse(QHttpServerResponse &&response)
+{
+    return QtFuture::makeReadyValueFuture(std::move(response));
+}
+
+static QHttpServerResponse jsonError(const QString &message, QHttpServerResponse::StatusCode status)
+{
+    QJsonObject e;
+    e[QLatin1String("error")] = message;
+    return QHttpServerResponse(e, status);
+}
+
+// `timedatectl show` as key=value pairs; empty when it fails.
+static QHash<QString, QString> timedatectlShow()
+{
+    QProcess proc;
+    proc.start(QStringLiteral("timedatectl"), QStringList() << QStringLiteral("show"));
+    QHash<QString, QString> values;
+    if (!proc.waitForFinished(3000))
+        return values;
+    // Compare whole keys: the output also has "CanNTP=yes", which contains "NTP=yes".
+    for (const QString &line : QString::fromUtf8(proc.readAllStandardOutput()).split(QLatin1Char('\n'))) {
+        const int eq = line.indexOf(QLatin1Char('='));
+        if (eq > 0)
+            values.insert(line.left(eq), line.mid(eq + 1).trimmed());
+    }
+    return values;
+}
+
 // ---------------------------------------------------------------------------
 // GET /api/system/time
 // ---------------------------------------------------------------------------
-QHttpServerResponse ApiServer::handleGetSystemTime(const QHttpServerRequest &request)
+QFuture<QHttpServerResponse> ApiServer::handleGetSystemTime(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request)) return std::move(*err);
+    if (auto err = requireAuth(request)) return readyResponse(std::move(*err));
 
-    // timedatectl show — machine-readable output
-    QProcess proc;
-    proc.start(QStringLiteral("timedatectl"), QStringList() << QStringLiteral("show"));
-    proc.waitForFinished(3000);
-    const QString output = QString::fromUtf8(proc.readAllStandardOutput());
+    return runSystemCommand([]() {
+        const QHash<QString, QString> show = timedatectlShow();
 
-    bool ntpEnabled = false;
-    bool synced     = false;
-    QString timezone = QStringLiteral("UTC");
+        const QDateTime utcNow   = QDateTime::currentDateTimeUtc();
+        const QDateTime localNow = utcNow.toLocalTime();
 
-    for (const QString &line : output.split(QLatin1Char('\n'))) {
-        if (line.startsWith(QLatin1String("NTP=yes")))
-            ntpEnabled = true;
-        else if (line.startsWith(QLatin1String("NTPSynchronized=yes")))
-            synced = true;
-        else if (line.startsWith(QLatin1String("Timezone=")))
-            timezone = line.mid(9).trimmed();
-    }
-
-    const QDateTime utcNow   = QDateTime::currentDateTimeUtc();
-    const QDateTime localNow = utcNow.toLocalTime();
-
-    QJsonObject resp;
-    resp[QLatin1String("ntpEnabled")] = ntpEnabled;
-    resp[QLatin1String("synced")]     = synced;
-    resp[QLatin1String("timezone")]   = timezone;
-    resp[QLatin1String("localTime")]  = localNow.toString(Qt::ISODate);
-    resp[QLatin1String("utcTime")]    = utcNow.toString(Qt::ISODate);
-    return QHttpServerResponse(resp);
+        QJsonObject resp;
+        resp[QLatin1String("ntpEnabled")] = show.value(QStringLiteral("NTP")) == QLatin1String("yes");
+        resp[QLatin1String("synced")]     = show.value(QStringLiteral("NTPSynchronized")) == QLatin1String("yes");
+        resp[QLatin1String("timezone")]   = show.value(QStringLiteral("Timezone"), QStringLiteral("UTC"));
+        resp[QLatin1String("localTime")]  = localNow.toString(Qt::ISODate);
+        resp[QLatin1String("utcTime")]    = utcNow.toString(Qt::ISODate);
+        return QHttpServerResponse(resp);
+    });
 }
 
 // ---------------------------------------------------------------------------
 // PUT /api/system/ntp
 // ---------------------------------------------------------------------------
-QHttpServerResponse ApiServer::handlePutSystemNtp(const QHttpServerRequest &request)
+QFuture<QHttpServerResponse> ApiServer::handlePutSystemNtp(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return readyResponse(std::move(*err));
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
-    if (!doc.isObject() || !doc.object().contains(QLatin1String("enabled"))) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Missing 'enabled' field");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
+    if (!doc.isObject() || !doc.object().contains(QLatin1String("enabled")))
+        return readyResponse(jsonError(QStringLiteral("Missing 'enabled' field"),
+                                       QHttpServerResponse::StatusCode::BadRequest));
 
     const bool enable = doc.object().value(QLatin1String("enabled")).toBool();
-    const QString arg = enable ? QStringLiteral("true") : QStringLiteral("false");
 
-    QProcess proc;
-    proc.start(QStringLiteral("timedatectl"),
-               QStringList() << QStringLiteral("set-ntp") << arg);
-    // set-ntp starts/stops ntpd and reloads systemd, which takes ~9s on this board
-    // (systemd 259). Answer only once it is done so the UI state matches the device.
-    if (!proc.waitForFinished(20000)) {
-        proc.kill();
-        proc.waitForFinished(1000);
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("timedatectl set-ntp timed out");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::InternalServerError);
-    }
+    return runSystemCommand([enable]() {
+        QProcess proc;
+        proc.start(QStringLiteral("timedatectl"),
+                   QStringList() << QStringLiteral("set-ntp")
+                                 << (enable ? QStringLiteral("true") : QStringLiteral("false")));
+        // set-ntp starts/stops ntpd and reloads systemd, which takes ~9s on this board
+        // (systemd 259). Answer only once it is done so the UI state matches the device.
+        if (!proc.waitForFinished(20000)) {
+            proc.kill();
+            proc.waitForFinished(1000);
+            return jsonError(QStringLiteral("timedatectl set-ntp timed out"),
+                             QHttpServerResponse::StatusCode::InternalServerError);
+        }
+        if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
+            return jsonError(QStringLiteral("timedatectl set-ntp failed: ")
+                                 + QString::fromUtf8(proc.readAllStandardError()).trimmed(),
+                             QHttpServerResponse::StatusCode::InternalServerError);
 
-    if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("timedatectl set-ntp failed: ")
-                                                   + QString::fromUtf8(proc.readAllStandardError()).trimmed();
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::InternalServerError);
-    }
-
-    QJsonObject resp;
-    resp[QLatin1String("ok")]         = true;
-    resp[QLatin1String("ntpEnabled")] = enable;
-    return QHttpServerResponse(resp);
+        QJsonObject resp;
+        resp[QLatin1String("ok")]         = true;
+        resp[QLatin1String("ntpEnabled")] = enable;
+        return QHttpServerResponse(resp);
+    });
 }
 
 // ---------------------------------------------------------------------------
 // PUT /api/system/timezone
 // ---------------------------------------------------------------------------
-QHttpServerResponse ApiServer::handlePutSystemTimezone(const QHttpServerRequest &request)
+QFuture<QHttpServerResponse> ApiServer::handlePutSystemTimezone(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return readyResponse(std::move(*err));
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
-    if (!doc.isObject() || !doc.object().contains(QLatin1String("timezone"))) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Missing 'timezone' field");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
+    if (!doc.isObject() || !doc.object().contains(QLatin1String("timezone")))
+        return readyResponse(jsonError(QStringLiteral("Missing 'timezone' field"),
+                                       QHttpServerResponse::StatusCode::BadRequest));
 
     const QString tz = doc.object().value(QLatin1String("timezone")).toString().trimmed();
 
     // Reject obviously invalid input (path traversal / injection guard)
     if (tz.isEmpty() || tz.contains(QLatin1Char(';')) || tz.contains(QLatin1Char('&'))
-        || tz.contains(QLatin1String(".."))) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Invalid timezone identifier");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
+        || tz.contains(QLatin1String("..")))
+        return readyResponse(jsonError(QStringLiteral("Invalid timezone identifier"),
+                                       QHttpServerResponse::StatusCode::BadRequest));
 
-    QProcess proc;
-    proc.start(QStringLiteral("timedatectl"),
-               QStringList() << QStringLiteral("set-timezone") << tz);
-    proc.waitForFinished(5000);
+    return runSystemCommand([tz]() {
+        QProcess proc;
+        proc.start(QStringLiteral("timedatectl"),
+                   QStringList() << QStringLiteral("set-timezone") << tz);
+        if (!proc.waitForFinished(5000)) {
+            proc.kill();
+            proc.waitForFinished(1000);
+            return jsonError(QStringLiteral("timedatectl set-timezone timed out"),
+                             QHttpServerResponse::StatusCode::InternalServerError);
+        }
+        if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)
+            return jsonError(QStringLiteral("Invalid timezone or timedatectl failed"),
+                             QHttpServerResponse::StatusCode::BadRequest);
 
-    if (proc.exitCode() != 0) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Invalid timezone or timedatectl failed");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
-
-    QJsonObject resp;
-    resp[QLatin1String("ok")]       = true;
-    resp[QLatin1String("timezone")] = tz;
-    return QHttpServerResponse(resp);
+        QJsonObject resp;
+        resp[QLatin1String("ok")]       = true;
+        resp[QLatin1String("timezone")] = tz;
+        return QHttpServerResponse(resp);
+    });
 }
 
 // ---------------------------------------------------------------------------
 // PUT /api/system/time  (manual time — NTP must be off)
 // ---------------------------------------------------------------------------
-QHttpServerResponse ApiServer::handlePutSystemTime(const QHttpServerRequest &request)
+QFuture<QHttpServerResponse> ApiServer::handlePutSystemTime(const QHttpServerRequest &request)
 {
-    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
-
-    // Check NTP status first
-    QProcess check;
-    check.start(QStringLiteral("timedatectl"), QStringList() << QStringLiteral("show"));
-    check.waitForFinished(3000);
-    const QString checkOut = QString::fromUtf8(check.readAllStandardOutput());
-    // Compare whole lines: the output always has "CanNTP=yes", which contains "NTP=yes".
-    bool ntpActive = false;
-    for (const QString &line : checkOut.split(QLatin1Char('\n'))) {
-        if (line.startsWith(QLatin1String("NTP=yes")))
-            ntpActive = true;
-    }
-    if (ntpActive) {
-        QJsonObject e; e[QLatin1String("error")] =
-            QStringLiteral("NTP is active. Disable NTP before setting manual time.");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::Conflict);
-    }
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return readyResponse(std::move(*err));
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
-    if (!doc.isObject() || !doc.object().contains(QLatin1String("datetime"))) {
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Missing 'datetime' field");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
+    if (!doc.isObject() || !doc.object().contains(QLatin1String("datetime")))
+        return readyResponse(jsonError(QStringLiteral("Missing 'datetime' field"),
+                                       QHttpServerResponse::StatusCode::BadRequest));
 
     const QString dtStr = doc.object().value(QLatin1String("datetime")).toString().trimmed();
     const QDateTime dt  = QDateTime::fromString(dtStr, Qt::ISODate);
-    if (!dt.isValid()) {
-        QJsonObject e; e[QLatin1String("error")] =
-            QStringLiteral("Invalid datetime format. Use ISO 8601 (e.g. 2026-09-04T16:30:00)");
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
-    }
+    if (!dt.isValid())
+        return readyResponse(jsonError(
+            QStringLiteral("Invalid datetime format. Use ISO 8601 (e.g. 2026-09-04T16:30:00)"),
+            QHttpServerResponse::StatusCode::BadRequest));
 
     // timedatectl expects "YYYY-MM-DD HH:MM:SS"
     const QString formatted = dt.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
 
-    QProcess proc;
-    proc.start(QStringLiteral("timedatectl"),
-               QStringList() << QStringLiteral("set-time") << formatted);
-    proc.waitForFinished(5000);
+    return runSystemCommand([formatted]() {
+        if (timedatectlShow().value(QStringLiteral("NTP")) == QLatin1String("yes"))
+            return jsonError(QStringLiteral("NTP is active. Disable NTP before setting manual time."),
+                             QHttpServerResponse::StatusCode::Conflict);
 
-    if (proc.exitCode() != 0) {
-        const QString stdErr = QString::fromUtf8(proc.readAllStandardError()).trimmed();
-        // systemd (wrynose and later) refuses a clock earlier than the OS build time.
-        // That is an input problem, not a server failure.
-        if (stdErr.contains(QLatin1String("before build time"))) {
-            QJsonObject e; e[QLatin1String("error")] =
-                QStringLiteral("Time is earlier than the OS build date. Enter a later date and time.");
-            return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
+        QProcess proc;
+        proc.start(QStringLiteral("timedatectl"),
+                   QStringList() << QStringLiteral("set-time") << formatted);
+        if (!proc.waitForFinished(5000)) {
+            proc.kill();
+            proc.waitForFinished(1000);
+            return jsonError(QStringLiteral("timedatectl set-time timed out"),
+                             QHttpServerResponse::StatusCode::InternalServerError);
         }
-        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("timedatectl set-time failed: ") + stdErr;
-        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::InternalServerError);
-    }
+        if (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
+            const QString stdErr = QString::fromUtf8(proc.readAllStandardError()).trimmed();
+            // systemd (wrynose and later) refuses a clock earlier than the OS build time.
+            // That is an input problem, not a server failure.
+            if (stdErr.contains(QLatin1String("before build time")))
+                return jsonError(QStringLiteral("Time is earlier than the OS build date. Enter a later date and time."),
+                                 QHttpServerResponse::StatusCode::BadRequest);
+            return jsonError(QStringLiteral("timedatectl set-time failed: ") + stdErr,
+                             QHttpServerResponse::StatusCode::InternalServerError);
+        }
 
-    // Sync system clock → external RTC (RS5C372A on /dev/rtc0)
-    QProcess hwclock;
-    hwclock.start(QStringLiteral("hwclock"), QStringList() << QStringLiteral("--systohc"));
-    hwclock.waitForFinished(3000);
+        // Sync system clock → external RTC (RS5C372A on /dev/rtc0)
+        QProcess hwclock;
+        hwclock.start(QStringLiteral("hwclock"), QStringList() << QStringLiteral("--systohc"));
+        const bool rtcSaved = hwclock.waitForFinished(3000)
+                           && hwclock.exitStatus() == QProcess::NormalExit && hwclock.exitCode() == 0;
+        if (!rtcSaved)
+            Util::Logger::warning(QStringLiteral("hwclock --systohc failed: the RTC keeps the old time"));
 
-    QJsonObject resp;
-    resp[QLatin1String("ok")]        = true;
-    resp[QLatin1String("localTime")] = QDateTime::currentDateTime().toString(Qt::ISODate);
-    return QHttpServerResponse(resp);
+        QJsonObject resp;
+        resp[QLatin1String("ok")]        = true;
+        resp[QLatin1String("localTime")] = QDateTime::currentDateTime().toString(Qt::ISODate);
+        return QHttpServerResponse(resp);
+    });
 }
 
 // ===========================================================================
@@ -4206,7 +4290,10 @@ QHttpServerResponse ApiServer::handlePostHmiWrite(const QHttpServerRequest &requ
         req.coilValues.append(word != 0);
     req.rawValues.append(word);
 
-    m_deviceList->enqueueWrite(reg.deviceId, std::move(req));
+    if (!m_deviceList->enqueueWrite(reg.deviceId, std::move(req))) {
+        QJsonObject e; e[QLatin1String("error")] = QStringLiteral("polling stopped");
+        return QHttpServerResponse(e, QHttpServerResponse::StatusCode::Conflict);
+    }
 
     QJsonObject resp;
     resp[QLatin1String("ok")]  = true;
@@ -5217,7 +5304,7 @@ if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::m
         return QHttpServerResponse(e, QHttpServerResponse::StatusCode::InternalServerError);
     }
 
-    m_trendFileRecorder->stop();
+    m_trendFileRecorder->stopByUser();
 
     QJsonObject resp;
     resp[QLatin1String("ok")] = true;

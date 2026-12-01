@@ -14,6 +14,8 @@
 #include <QJsonArray>
 
 #include "../../hmi/HmiExpr.h"
+#include "../../utils/Logger.h"
+#include "../../utils/PasswordHash.h"
 
 namespace DataCollection {
 namespace Database{
@@ -520,28 +522,29 @@ bool DeviceDatabase::initSchema(QString& error)
     }
 
     //-----------------------------------------------------------//
-    // Schema migrations — ADD COLUMN to existing tables
-    // SQLite does not support IF NOT EXISTS in ALTER TABLE;
-    // ignore "duplicate column" error (error code 1) silently.
+    // Schema migrations — ADD COLUMN to existing tables.
+    // SQLite has no IF NOT EXISTS for ALTER TABLE: an existing column
+    // ("duplicate column") is the normal case. Any other failure is
+    // logged, since the code that follows expects the column.
     //-----------------------------------------------------------//
-    {
+    auto addColumn = [&db](const QString &sql) {
         QSqlQuery mq(db);
-        mq.exec(QStringLiteral(
-            "ALTER TABLE devices ADD COLUMN poll_mode TEXT NOT NULL DEFAULT 'auto' "
-            "CHECK(poll_mode IN ('auto', 'manual'))"));
-        // ignore error — column may already exist
+        if (!mq.exec(sql)
+            && !mq.lastError().text().contains(QLatin1String("duplicate column"), Qt::CaseInsensitive))
+            Util::Logger::error(QStringLiteral("DB migration failed: %1 (%2)")
+                                    .arg(sql, mq.lastError().text()));
+    };
 
-        mq.exec(QStringLiteral(
-            "ALTER TABLE devices ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"));
-        // ignore error — column may already exist
-
-        // HMI tags: "decimals" (display digits) was replaced by "scale" (applied to the
-        // raw value by the frontend). Older databases keep the unused decimals column,
-        // and their tags start with scale NULL (inherit the register scale).
-        mq.exec(QStringLiteral("ALTER TABLE hmi_tags ADD COLUMN scale REAL"));
-        mq.exec(QStringLiteral("ALTER TABLE hmi_project ADD COLUMN poll_ms INTEGER NOT NULL DEFAULT 1000"));
-        // ignore error — column may already exist
-    }
+    addColumn(QStringLiteral(
+        "ALTER TABLE devices ADD COLUMN poll_mode TEXT NOT NULL DEFAULT 'auto' "
+        "CHECK(poll_mode IN ('auto', 'manual'))"));
+    addColumn(QStringLiteral(
+        "ALTER TABLE devices ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1"));
+    // HMI tags: "decimals" (display digits) was replaced by "scale" (applied to the
+    // raw value by the frontend). Older databases keep the unused decimals column,
+    // and their tags start with scale NULL (inherit the register scale).
+    addColumn(QStringLiteral("ALTER TABLE hmi_tags ADD COLUMN scale REAL"));
+    addColumn(QStringLiteral("ALTER TABLE hmi_project ADD COLUMN poll_ms INTEGER NOT NULL DEFAULT 1000"));
 
     if (!migrateHmiTagKinds(error))
         return false;
@@ -550,12 +553,8 @@ bool DeviceDatabase::initSchema(QString& error)
     // migration so a table it rebuilds (which already has the column) is skipped.
     // This is not the old register-tag "decimals" column: the kind migration
     // dropped that one, so no stale values come back.
-    {
-        QSqlQuery mq(db);
-        mq.exec(QStringLiteral("ALTER TABLE hmi_tags ADD COLUMN decimals INTEGER "
-                               "CHECK(decimals IS NULL OR decimals BETWEEN 0 AND 6)"));
-        // ignore error — column may already exist
-    }
+    addColumn(QStringLiteral("ALTER TABLE hmi_tags ADD COLUMN decimals INTEGER "
+                             "CHECK(decimals IS NULL OR decimals BETWEEN 0 AND 6)"));
 
     //-----------------------------------------------------------//
     // ensure default admin account exists
@@ -570,9 +569,7 @@ bool DeviceDatabase::initSchema(QString& error)
     }
 
     if (chk.value(0).toInt() == 0) {
-        const QString hash = QString::fromLatin1(
-                                    QCryptographicHash::hash(QByteArrayLiteral("1234"),
-                                    QCryptographicHash::Sha256).toHex());
+        const QString hash = Util::hashPassword(QStringLiteral("1234"));
         QSqlQuery ins(db);
         ins.prepare(QStringLiteral(
             "INSERT INTO users "
@@ -833,6 +830,19 @@ QList<Model::RegisterConfig> DeviceDatabase::loadRegisters(int deviceId, QString
 bool DeviceDatabase::insertRegister(int deviceId, Model::RegisterConfig &config, QString &error)
 {
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);
+
+    // The row is inserted first and its auto address set afterwards;
+    // one transaction keeps a failure from leaving the row behind.
+    if (!db.transaction()) {
+        error = db.lastError().text();
+        return false;
+    }
+    auto fail = [&db, &error](const QString &message) {
+        error = message;
+        db.rollback();
+        return false;
+    };
+
     QSqlQuery q(db);
 
     q.prepare(QStringLiteral(
@@ -857,13 +867,11 @@ bool DeviceDatabase::insertRegister(int deviceId, Model::RegisterConfig &config,
     q.bindValue(":byte_order",          Model::byteOrderToString(config.byteOrder));
     q.bindValue(":bit_labels",          config.bitLabels);
 
-    if (!q.exec()) {
-        error = q.lastError().text();
-        return false;
-    }
+    if (!q.exec())
+        return fail(q.lastError().text());
 
-    config.id       = q.lastInsertId().toInt();
-    config.deviceId = deviceId;
+    const int newId = q.lastInsertId().toInt();
+    int unifiedAddress = config.unifiedAddress;
 
     //---------------------------------------------------------//
     // Auto-assign unifiedAddress if not specified (< 0).
@@ -883,19 +891,15 @@ bool DeviceDatabase::insertRegister(int deviceId, Model::RegisterConfig &config,
             "FROM registers WHERE unified_register_id >= 0 AND unified_register_id < :max"));
         q2.bindValue(":max", Model::kManualUnifiedIdMin);
 
-        if (!q2.exec() || !q2.next()) {
-            error = q2.lastError().text();
-            return false;
-        }
+        if (!q2.exec() || !q2.next())
+            return fail(q2.lastError().text());
         const int newUnifiedId = q2.value(0).toInt();
 
         //---------------------------------------------------------//
         // Auto-assign range exhausted if MAX+1 reaches the manual range.
         //---------------------------------------------------------//
-        if (newUnifiedId >= Model::kManualUnifiedIdMin) {
-            error = QStringLiteral("Auto-assign range exhausted (max %1)").arg(Model::kAutoUnifiedIdMax);
-            return false;
-        }
+        if (newUnifiedId >= Model::kManualUnifiedIdMin)
+            return fail(QStringLiteral("Auto-assign range exhausted (max %1)").arg(Model::kAutoUnifiedIdMax));
 
         QSqlQuery q3(db);
 
@@ -906,19 +910,22 @@ bool DeviceDatabase::insertRegister(int deviceId, Model::RegisterConfig &config,
             "UPDATE registers SET unified_register_id=:uid WHERE id=:id"));
 
         q3.bindValue(":uid", newUnifiedId);
-        q3.bindValue(":id",  config.id);
+        q3.bindValue(":id",  newId);
 
-        if (!q3.exec()) {
-            error = q3.lastError().text();
-            return false;
-        }
-
-        //---------------------------------------------------------//
-        // Reflect the assigned ID in the caller's config object.
-        //---------------------------------------------------------//
-        config.unifiedAddress = newUnifiedId;
+        if (!q3.exec())
+            return fail(q3.lastError().text());
+        unifiedAddress = newUnifiedId;
     }
 
+    if (!db.commit())
+        return fail(db.lastError().text());
+
+    //---------------------------------------------------------//
+    // Reflect the stored row in the caller's config object.
+    //---------------------------------------------------------//
+    config.id             = newId;
+    config.deviceId       = deviceId;
+    config.unifiedAddress = unifiedAddress;
     return true;
 }
 
@@ -1214,11 +1221,10 @@ Model::LoginResult DeviceDatabase::validateUser(const QString &username,
     }
 
     // 4. Verify password
-    const QString hash = QString::fromLatin1(
-        QCryptographicHash::hash(password.toUtf8(), QCryptographicHash::Sha256).toHex());
+    bool upgradeHash = false;
 
     // Not match for password.
-    if (hash != storedHash) {
+    if (!Util::verifyPassword(password, storedHash, &upgradeHash)) {
         if (!isDefaultAdmin) {
             const int newCount = failedCount + 1;
 
@@ -1245,15 +1251,19 @@ Model::LoginResult DeviceDatabase::validateUser(const QString &username,
         return Model::LoginResult::InvalidCredentials;
     }
 
-    // 5. Success , Reset failed login count, last login data & ip
+    // 5. Success , Reset failed login count, last login data & ip.
+    //    A hash in the old unsalted form is replaced now that the
+    //    password is known.
     QSqlQuery successQ(db);
     successQ.prepare(QStringLiteral(
         "UPDATE users SET "
         "failed_login_count=0, "
-        "last_login_at=CURRENT_TIMESTAMP, last_login_ip=:ip "
+        "last_login_at=CURRENT_TIMESTAMP, last_login_ip=:ip, "
+        "password_hash=:hash "
         "WHERE username=:username"));
 
     successQ.bindValue(":ip",       ip.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : ip);
+    successQ.bindValue(":hash",     upgradeHash ? Util::hashPassword(password) : storedHash);
     successQ.bindValue(":username", username);
     successQ.exec();
 
@@ -1282,8 +1292,24 @@ bool DeviceDatabase::insertLoginHistory(const Model::LoginHistoryEntry &entry, Q
     q.bindValue(":result",   entry.result);
     q.bindValue(":ip",       entry.ip.isEmpty() ? QVariant(QMetaType(QMetaType::QString)) : entry.ip);
 
+    // Failed logins are recorded too, so the table is capped like the system log:
+    // the oldest rows past kMaxLoginHistoryRows go in the same transaction.
+    if (!db.transaction()) {
+        error = db.lastError().text();
+        return false;
+    }
     if (!q.exec()) {
         error = q.lastError().text();
+        db.rollback();
+        return false;
+    }
+    QSqlQuery trim(db);
+    trim.prepare(QStringLiteral(
+        "DELETE FROM login_history WHERE id <= (SELECT MAX(id) FROM login_history) - ?"));
+    trim.addBindValue(kMaxLoginHistoryRows);
+    if (!trim.exec() || !db.commit()) {
+        error = trim.lastError().isValid() ? trim.lastError().text() : db.lastError().text();
+        db.rollback();
         return false;
     }
     return true;
@@ -1475,7 +1501,8 @@ bool DeviceDatabase::restoreData(bool restoreDevices,
             q.addBindValue(poll[QLatin1String("retryCount")].toInt(3));
             q.addBindValue(conn[QLatin1String("defaultByteOrder")].toString(QStringLiteral("big")));
             q.addBindValue(conn[QLatin1String("protocol")].toString());
-            q.addBindValue(poll[QLatin1String("pollMode")].toString(QStringLiteral("auto")));
+            q.addBindValue(Model::pollModeToString(Model::pollModeFromString(
+                poll[QLatin1String("pollMode")].toString(QStringLiteral("auto")))));
             q.addBindValue(obj[QLatin1String("enabled")].toBool(true) ? 1 : 0);
 
             if (!q.exec()) {
@@ -2091,6 +2118,15 @@ bool DeviceDatabase::factoryReset(QString &error)
     }
 
     //----------------------------------------------------//
+    // Delete the login history (it names the deleted users)
+    //----------------------------------------------------//
+    if (!q.exec(QStringLiteral("DELETE FROM login_history"))) {
+        error = q.lastError().text();
+        db.rollback();
+        return false;
+    }
+
+    //----------------------------------------------------//
     // Delete All HMI data
     // hmi_tags is already cascaded by the device delete above,
     // but screens and the project are independent of devices.
@@ -2111,9 +2147,7 @@ bool DeviceDatabase::factoryReset(QString &error)
     //----------------------------------------------------//
     // Reset Admin Password to Default (1234)
     //----------------------------------------------------//
-    const QString hash = QString::fromLatin1(
-        QCryptographicHash::hash(QByteArrayLiteral("1234"),
-                                 QCryptographicHash::Sha256).toHex());
+    const QString hash = Util::hashPassword(QStringLiteral("1234"));
 
     q.prepare(QStringLiteral("UPDATE users SET password_hash=? WHERE id=0"));
     q.addBindValue(hash);

@@ -1,5 +1,7 @@
 #include "DataCollector.h"
 
+#include "../../utils/Logger.h"
+
 namespace DataCollection {
 namespace Processor {
 
@@ -108,17 +110,31 @@ QList<DataCollector::FieldResult> DataCollector::collectAllFields()
         return results;
     }
 
+    //-----------------------------------------------------------//
+    // A device that does not answer at all would cost a full
+    // timeout per batch and hold the shared RS-485 bus for all of
+    // them. After the first silent batch the rest of this cycle is
+    // marked failed with the same error and not sent.
+    //-----------------------------------------------------------//
+    QString silentError;
+
     for (const RegisterBatch &batch : m_batches) {
         QVector<quint16> rawWords;
         QVector<bool>    rawBits;
-        QString error;
+        if (silentError.isEmpty() && stopping())
+            silentError = QStringLiteral("Polling stopped");
 
-        const bool ok = m_executor->readBatch(batch.startAddress,
+        QString error = silentError;
+
+        const bool ok = silentError.isEmpty()
+                     && m_executor->readBatch(batch.startAddress,
                                               batch.totalLength,
                                               batch.type,
                                               rawWords,
                                               rawBits,
                                               error);
+        if (!ok && silentError.isEmpty() && m_executor->lastFailureWasSilence())
+            silentError = error;
 
         for (const FieldSlice &slice : batch.slices) {
             FieldResult &r = results[slice.fieldIndex];
@@ -154,31 +170,45 @@ void DataCollector::flushWrites()
 {
     if (!m_deviceList) return;
 
-    for (const Model::WriteRequest &req : m_deviceList->takeWrites(m_device.id)) {
+    //-----------------------------------------------------------//
+    // Writes go out in the order they were queued. When one fails
+    // it and everything after it wait for the next cycle, so a
+    // later value can never be overwritten by an older retry.
+    // Each request gets the device's retryCount extra attempts
+    // (set when it was queued), then it is dropped and logged.
+    //-----------------------------------------------------------//
+    QList<Model::WriteRequest> queue = m_deviceList->takeWrites(m_device.id);
+
+    for (int i = 0; i < queue.size(); ++i) {
+        if (stopping())
+            return;   // stopping polling drops the queue anyway
+
+        Model::WriteRequest &req = queue[i];
         QString error;
 
-        if (!m_executor->isConnected() && !m_executor->connect(error)) {
-            qWarning("flushWrites: connect failed [device %d]: %s",
-                     m_device.id, qPrintable(error));
+        const bool ok = (m_executor->isConnected() || m_executor->connect(error))
+                     && m_executor->writeField(req.config, req.rawValues, req.coilValues, error);
+        if (ok)
             continue;
+
+        // A later write to the same register replaces this one.
+        bool superseded = false;
+        for (int j = i + 1; j < queue.size() && !superseded; ++j)
+            superseded = (queue.at(j).config.id == req.config.id);
+
+        if (superseded)
+            continue;
+
+        if (req.retryCount > 0) {
+            --req.retryCount;
+            m_deviceList->requeueWritesFront(m_device.id, queue.mid(i));
+            return;
         }
 
-        if (!m_executor->writeField(req.config, req.rawValues, req.coilValues, error)) {
-            if (req.retryCount > 0) {
-                Model::WriteRequest retry = req;
-                retry.retryCount--;
-
-                //-------------------------------------------//
-                // Re-enqueue the write request for retry
-                //-------------------------------------------//
-                m_deviceList->enqueueWrite(m_device.id, std::move(retry));
-                qWarning("flushWrites: write failed, retrying (%d left) [device %d, addr %d]: %s",
-                         req.retryCount - 1, m_device.id, req.config.localAddress, qPrintable(error));
-            } else {
-                qWarning("flushWrites: write failed, no retries left [device %d, addr %d]: %s",
-                         m_device.id, req.config.localAddress, qPrintable(error));
-            }
-        }
+        Util::Logger::warning(QStringLiteral("Write failed: %1 %2 (address %3): %4")
+                                  .arg(m_device.name, req.config.tagName)
+                                  .arg(req.config.localAddress)
+                                  .arg(error));
     }
 }
 

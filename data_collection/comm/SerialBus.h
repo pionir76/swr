@@ -26,6 +26,9 @@ public:
     // Reads until silenceMs pass with no new data, but for at most maxMs in total.
     QByteArray readUntilSilence(int silenceMs, int maxMs);
     QString    errorString() const;
+    // True after an error that leaves the port unusable (device gone, I/O
+    // failure); the caller closes the bus and opens it again later.
+    bool       hasFatalError() const;
 
     // Modbus RTU needs a silent interval between frames on the shared bus.
     // peer identifies who just used the bus, so a client can tell whether

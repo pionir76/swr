@@ -7,6 +7,7 @@
 
 #include <QString>
 #include <QVector>
+#include <atomic>
 #include <memory>
 
 namespace DataCollection {
@@ -33,6 +34,11 @@ public:
     QList<FieldResult> collectAllFields();
 
     void flushWrites();
+
+    // The worker's run flag. Once it turns false, collectAllFields and
+    // flushWrites stop sending, so stopping polling waits for at most one
+    // request instead of a whole device cycle.
+    void setRunFlag(const std::atomic<bool> *running) { m_runFlag = running; }
 
 private:
     //-----------------------------------------------------------//
@@ -71,6 +77,9 @@ private:
     QList<RegisterBatch> m_batches;
     std::shared_ptr<Store::DeviceList> m_deviceList;
     std::unique_ptr<Comm::RegisterExecutor>  m_executor;
+    const std::atomic<bool> *m_runFlag = nullptr;
+
+    bool stopping() const { return m_runFlag && !m_runFlag->load(); }
 };
 
 } // namespace Processor

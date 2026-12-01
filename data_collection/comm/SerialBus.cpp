@@ -26,7 +26,15 @@ bool SerialBus::open(QString &error)
                     .arg(m_port.portName(), m_port.errorString());
         return false;
     }
+    m_port.clearError();   // an earlier failed open must not read as a fatal error now
     return true;
+}
+
+bool SerialBus::hasFatalError() const
+{
+    const QSerialPort::SerialPortError e = m_port.error();
+    return e == QSerialPort::ResourceError || e == QSerialPort::PermissionError
+        || e == QSerialPort::DeviceNotFoundError || e == QSerialPort::OpenError;
 }
 
 void SerialBus::close()

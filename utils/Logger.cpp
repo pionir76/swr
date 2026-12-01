@@ -98,12 +98,19 @@ void Logger::run()
 void Logger::drain(QSqlDatabase &db)
 {
     QList<QueueEntry> batch;
+    int dropped = 0;
     {
         QMutexLocker locker(&m_mutex);
-        batch.reserve(m_queue.size());
+        batch.reserve(m_queue.size() + 1);
         while (!m_queue.isEmpty())
             batch.append(m_queue.dequeue());
+        dropped = m_dropped;
+        m_dropped = 0;
     }
+    if (dropped > 0)
+        batch.append({QDateTime::currentDateTime(), LogLevel::Warn,
+                      QStringLiteral("%1 log entries were discarded because the log queue was full")
+                          .arg(dropped)});
     if (batch.isEmpty())
         return;
 
@@ -153,6 +160,11 @@ void Logger::pushEntry(const QueueEntry &entry)
     }
 
     QMutexLocker locker(&m_mutex);
+    // Keep the newest entries: drop the oldest when the writer cannot keep up.
+    if (m_queue.size() >= kMaxQueued) {
+        m_queue.dequeue();
+        ++m_dropped;
+    }
     m_queue.enqueue(entry);
 }
 

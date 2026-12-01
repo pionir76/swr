@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QFuture>
 #include <QHttpServer>
 #include <QElapsedTimer>
 #include <QHash>
@@ -45,6 +46,7 @@ private:
     QString removeSession(const QString &token);  // returns username
     // Ends every session of username except exceptToken; returns how many were ended.
     int removeUserSessions(const QString &username, const QString &exceptToken = QString());
+    int removeOtherSessions(const QString &exceptToken);   // all sessions but this one
     void setSessionTimeout(int minutes);
     static QString bearerToken(const QHttpServerRequest &request);
 
@@ -118,10 +120,10 @@ private:
     QHttpServerResponse handleGetSystemResources(const QHttpServerRequest &request);
 
     // System Time
-    QHttpServerResponse handleGetSystemTime(const QHttpServerRequest &request);
-    QHttpServerResponse handlePutSystemNtp(const QHttpServerRequest &request);
-    QHttpServerResponse handlePutSystemTimezone(const QHttpServerRequest &request);
-    QHttpServerResponse handlePutSystemTime(const QHttpServerRequest &request);
+    QFuture<QHttpServerResponse> handleGetSystemTime(const QHttpServerRequest &request);
+    QFuture<QHttpServerResponse> handlePutSystemNtp(const QHttpServerRequest &request);
+    QFuture<QHttpServerResponse> handlePutSystemTimezone(const QHttpServerRequest &request);
+    QFuture<QHttpServerResponse> handlePutSystemTime(const QHttpServerRequest &request);
     QHttpServerResponse handleGetSystemLanguage(const QHttpServerRequest &request);
     QHttpServerResponse handlePutSystemLanguage(const QHttpServerRequest &request);
 

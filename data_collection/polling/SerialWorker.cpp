@@ -30,16 +30,32 @@ void SerialWorker::stop()
 
 void SerialWorker::run()
 {
-    QString openError;
-
     //-----------------------------------------------------------//
-    // Open the serial bus for all devices to share
+    // Open the serial bus for all devices to share. If it cannot be
+    // opened (or fails later), keep polling: every request fails at
+    // once with "serial bus not open", so the devices report the
+    // error and raise the usual alarm, and the port is tried again
+    // every kReopenIntervalMs.
     //-----------------------------------------------------------//
+    constexpr qint64 kReopenIntervalMs = 5000;
     Comm::SerialBus bus(SystemConfig::rs485());
-    if (!bus.open(openError)) {
-        Util::Logger::error(QStringLiteral("SerialWorker: %1").arg(openError));
-        return;
-    }
+    qint64 lastOpenTry   = 0;
+    bool   openFailedLog = false;
+
+    auto tryOpen = [&]() {
+        lastOpenTry = QDateTime::currentMSecsSinceEpoch();
+        QString openError;
+        if (bus.open(openError)) {
+            if (openFailedLog)
+                Util::Logger::info(QStringLiteral("SerialWorker: serial port opened"));
+            openFailedLog = false;
+        } else if (!openFailedLog) {
+            Util::Logger::error(QStringLiteral("SerialWorker: %1 (retrying every %2 s)")
+                                    .arg(openError).arg(kReopenIntervalMs / 1000));
+            openFailedLog = true;
+        }
+    };
+    tryOpen();
 
     std::vector<std::unique_ptr<Processor::DataCollector>> collectors;
     QVector<qint64> lastPollMs;
@@ -62,6 +78,7 @@ void SerialWorker::run()
                 m_deviceList,
                 std::move(client))
         );
+        collectors.back()->setRunFlag(&m_running);
 
         lastPollMs.append(0);
         prevPollMs.append(0);
@@ -72,6 +89,9 @@ void SerialWorker::run()
     while (m_running) {
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         bool anyPolled = false;
+
+        if (!bus.isOpen() && now - lastOpenTry >= kReopenIntervalMs)
+            tryOpen();
 
         for (int i = 0; i < m_devices.size(); ++i) {
             if (!m_running) break;
@@ -126,8 +146,6 @@ void SerialWorker::run()
                 if (!r.ok) {
                     allOk     = false;
                     lastError = r.error;
-                    qWarning("Serial poll failed [device %d, register %s]: %s",
-                             m_devices[i].id, qPrintable(config.tagName), qPrintable(r.error));
                 }
             }
 
@@ -166,7 +184,21 @@ void SerialWorker::run()
             }
         }
 
-        if (!anyPolled)
+        //-----------------------------------------------------------//
+        // A port that failed (device gone, I/O error) is closed and
+        // opened again on a later pass.
+        //-----------------------------------------------------------//
+        if (bus.isOpen() && bus.hasFatalError()) {
+            Util::Logger::error(QStringLiteral("SerialWorker: serial port error: %1").arg(bus.errorString()));
+            bus.close();
+            openFailedLog = true;   // log the reopen once it works
+            lastOpenTry   = QDateTime::currentMSecsSinceEpoch();
+        }
+
+        // With the bus closed every request fails at once; do not spin.
+        if (!bus.isOpen())
+            msleep(500);
+        else if (!anyPolled)
             msleep(10);
     }
 

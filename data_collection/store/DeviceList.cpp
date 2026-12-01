@@ -124,10 +124,42 @@ bool DeviceList::isEnabled(int deviceId) const
     return it == m_devices.constEnd() || it->enabled;
 }
 
-void DeviceList::enqueueWrite(int deviceId, Model::WriteRequest req)
+bool DeviceList::enqueueWrite(int deviceId, Model::WriteRequest req)
 {
     QMutexLocker locker(&m_mutex);
+    if (!m_acceptingWrites)
+        return false;
+
+    // Extra attempts after a failure follow the device's setting.
+    const auto it = m_devices.constFind(deviceId);
+    if (it != m_devices.constEnd())
+        req.retryCount = qMax(0, it->polling.retryCount);
+
     m_writes[deviceId].append(std::move(req));
+    return true;
+}
+
+void DeviceList::requeueWritesFront(int deviceId, const QList<Model::WriteRequest> &writes)
+{
+    QMutexLocker locker(&m_mutex);
+    if (!m_acceptingWrites)
+        return;
+    QList<Model::WriteRequest> &queue = m_writes[deviceId];
+    queue = writes + queue;
+}
+
+bool DeviceList::acceptingWrites() const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_acceptingWrites;
+}
+
+void DeviceList::setAcceptingWrites(bool accepting)
+{
+    QMutexLocker locker(&m_mutex);
+    m_acceptingWrites = accepting;
+    if (!accepting)
+        m_writes.clear();
 }
 
 QList<Model::WriteRequest> DeviceList::takeWrites(int deviceId)

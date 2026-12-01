@@ -358,13 +358,14 @@ bool RestoreManager::apply(const QString &restoreId,
     }
 
     //-----------------------------------------------------------//
-    // 6. Config restore (system, serial, modbus_server, login_security).
+    // 6. Config restore (system, serial, modbus_server, login_security, trend).
     //    A "network" section in older backups is ignored: the OS image fixes the port addresses.
     //-----------------------------------------------------------//
     if (options.config) {
         const QJsonObject root = configDoc.object();
         // Start from the saved file, not the boot snapshot: sections the backup
-        // does not carry (trend, language, hmi) must keep their current values.
+        // does not carry (language, hmi; trend in backups before 2026-12-01)
+        // must keep their current values.
         AppConfig cfg = loadConfig(QStringLiteral(SR_CONFIG_FILE));
 
         // A section whose values fail the same checks as the API keeps the
@@ -421,6 +422,14 @@ bool RestoreManager::apply(const QString &restoreId,
             next.autoLogout            = ls[QLatin1String("autoLogout")].toBool(next.autoLogout);
             if (!keepIfBad(QStringLiteral("login_security"), checkLoginSecurity(next)))
                 cfg.loginSecurity = next;
+        }
+
+        // trend
+        const QJsonObject tr = root[QLatin1String("trend")].toObject();
+        if (!tr.isEmpty()) {
+            const TrendConfig next = trendConfigFromJson(tr);
+            if (!keepIfBad(QStringLiteral("trend"), checkTrendConfig(next)))
+                cfg.trend = next;
         }
 
         QString saveErr;

@@ -16,7 +16,8 @@ struct TndFixedHeader {           // 64 bytes
     char    id[2]        = {'S', 'W'};
     quint8  mtype        = 0x30;
     quint8  ver          = 1;
-    quint8  rev          = 0;
+    quint8  rev          = 1;     // 1: a sample with no valid value is written as
+                                  //    kNoValueSigned / kNoValueUnsigned (0: written as 0)
     quint8  chCnt        = 0;     // actual channel count (1~16)
     quint8  stime[6]     = {};    // yymmddhhmmss (binary, not BCD)
     quint16 freq         = 10;    // sample interval (sec)
@@ -76,6 +77,11 @@ public:
     bool    isOpen()      const;
     qint64  fileSize()    const;
     quint32 recordCount() const { return m_recordCount; }
+
+    // Written for a channel whose register has no valid value (communication
+    // lost, device disabled, polling stopped), chosen by the channel's isSigned.
+    static constexpr quint16 kNoValueUnsigned = 0xFFFF;   // 65535
+    static constexpr quint16 kNoValueSigned   = 0x8000;   // -32768
 
     static constexpr qint64 kMaxFileSize     = 4LL * 1024 * 1024 * 1024;
     static constexpr int    kHeaderSize      = 512;

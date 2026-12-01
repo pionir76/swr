@@ -26,6 +26,9 @@ public:
     void disconnect();
     bool isConnected() const;
 
+    // See IDeviceClient::lastFailureWasSilence.
+    bool lastFailureWasSilence() const { return m_client && m_client->lastFailureWasSilence(); }
+
     bool readField(const Model::RegisterConfig &config,
                    QVector<quint16> &registerValues,
                    QVector<bool> &coilValues,

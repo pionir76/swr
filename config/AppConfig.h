@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QString>
 #include <QList>
 #include <QSerialPort>
@@ -104,3 +105,8 @@ QString   checkNtpServer(const QString &server);
 QString   checkHostname(const QString &hostname);
 QString   checkModbusServerConfig(const ModbusServerConfig &modbusServer);
 QString   checkLoginSecurity(const LoginSecurityConfig &loginSecurity);
+QString   checkTrendConfig(const TrendConfig &trend);
+
+// The "trend" section as the config file and backups store it.
+TrendConfig trendConfigFromJson(const QJsonObject &trend);
+QJsonObject trendConfigToJson(const TrendConfig &trend);

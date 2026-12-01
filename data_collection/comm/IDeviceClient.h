@@ -40,6 +40,14 @@ public:
     virtual bool writeBits(int address, const QVector<bool> &values, QString &error) = 0;
 
     virtual QString errorString() const = 0;
+
+    // True when the last failed call got no answer at all (closed bus or
+    // connection, write failure, timeout): the device is likely offline. False
+    // when the device answered, even with an error (exception, NG, bad frame).
+    bool lastFailureWasSilence() const { return m_silent; }
+
+protected:
+    mutable bool m_silent = false;
 };
 
 } // namespace Comm

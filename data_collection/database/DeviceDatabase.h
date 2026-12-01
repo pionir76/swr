@@ -56,7 +56,8 @@ public:
                                     int maxFailedAttempts,
                                     QString &error);
 
-    // Login History
+    // Login History — the newest kMaxLoginHistoryRows rows are kept
+    static constexpr int kMaxLoginHistoryRows = 5000;
     bool insertLoginHistory(const Model::LoginHistoryEntry &entry, QString &error);
     QList<Model::LoginHistoryEntry> fetchLoginHistory(int limit,
                                                       const QString &username,

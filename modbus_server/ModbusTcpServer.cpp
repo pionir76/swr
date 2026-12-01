@@ -100,18 +100,6 @@ bool ModbusTcpServer::start(quint16 port, int slaveId, QString &error)
         return false;
     }
 
-    //---------------------------------------------------------------------------//
-    // Calculate the maximum unifiedAddress based on DeviceList
-    // Determine HoldingRegister block range
-    //---------------------------------------------------------------------------//
-    int maxId = 100;
-    for (const auto &device : m_deviceList->getAll())
-        for (const auto &reg : device.registers)
-            if (reg.unifiedAddress > maxId)
-                maxId = reg.unifiedAddress;
-    // The map size is a quint16: 65535 words cover addresses 0 ~ 65534.
-    maxId = qMin(maxId, DataCollection::Model::kManualUnifiedIdMax);
-
     auto *server = new ModbusServerImpl(this);
 
     //---------------------------------------------------------------------------//
@@ -130,11 +118,15 @@ bool ModbusTcpServer::start(quint16 port, int slaveId, QString &error)
     };
 
     //---------------------------------------------------------------------------//
-    // HoldingRegister Data block (If asking out of bounds qt answer as 0x02)
+    // HoldingRegister block over every address a register can take (0 ~ 65534).
+    // readFn looks each address up at request time, so registers added,
+    // moved or deleted after start are served without rebuilding the map;
+    // an address with no register reads 0.
     //---------------------------------------------------------------------------//
     QModbusDataUnitMap regMap;
     regMap.insert(QModbusDataUnit::HoldingRegisters,
-                  { QModbusDataUnit::HoldingRegisters, 0, static_cast<quint16>(maxId + 1) });
+                  { QModbusDataUnit::HoldingRegisters, 0,
+                    static_cast<quint16>(DataCollection::Model::kManualUnifiedIdMax + 1) });
     server->setMap(regMap);
 
     server->setServerAddress(slaveId);
@@ -225,6 +217,10 @@ bool ModbusTcpServer::forwardWrite(const QModbusDataUnit &unit)
     //  - a coil given anything but 0 or 1
     // Unmapped addresses are ignored, as before.
     //-----------------------------------------------------------//
+    // With polling stopped nothing would carry the write to a device.
+    if (!m_deviceList->acceptingWrites())
+        return false;
+
     using RT = DataCollection::Model::RegisterType;
     for (int i = 0; i < count; ++i) {
         bool found = false;

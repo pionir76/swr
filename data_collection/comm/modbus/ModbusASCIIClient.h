@@ -15,7 +15,15 @@ public:
     explicit ModbusASCIIClient(const Model::DeviceConnection &connection, SerialBus &bus);
     ~ModbusASCIIClient() override = default;
 
-    bool connect() override    { return m_bus.isOpen(); }
+    // The worker owns the shared bus; a client can only report that it is closed.
+    bool connect() override
+    {
+        if (m_bus.isOpen())
+            return true;
+        m_lastError = QStringLiteral("ASCII: serial bus not open");
+        m_silent = true;
+        return false;
+    }
     void disconnect() override { }
     bool isConnected() const override { return m_bus.isOpen(); }
 

@@ -48,6 +48,56 @@ bool factoryReset(const QString &filePath, QString &error)
 }
 
 // ---------------------------------------------------------------------------//
+// trend section (config file and backup)
+// ---------------------------------------------------------------------------//
+TrendConfig trendConfigFromJson(const QJsonObject &tr)
+{
+    TrendConfig trend;
+    trend.sampleIntervalSec = tr.value(QLatin1String("sampleIntervalSec")).toInt(10);
+
+    int chIdx = 0;
+    for (const QJsonValue &v : tr.value(QLatin1String("channels")).toArray()) {
+        const QJsonObject obj = v.toObject();
+
+        TrendChannelConfig tch;
+        tch.regId    = obj.value(QLatin1String("regId")).toInt(-1);
+        tch.name     = obj.value(QLatin1String("name")).toString();
+        tch.tag      = obj.value(QLatin1String("tag")).toString(
+                           QStringLiteral("CH_%1").arg(chIdx + 1, 2, 10, QLatin1Char('0')));
+        tch.unit     = obj.value(QLatin1String("unit")).toString();
+        tch.scale    = obj.value(QLatin1String("scale")).toDouble(1.0);
+        tch.isSigned = obj.value(QLatin1String("isSigned")).toBool(false);
+        tch.minValue = static_cast<quint16>(obj.value(QLatin1String("minValue")).toInt(0));
+        tch.maxValue = static_cast<quint16>(obj.value(QLatin1String("maxValue")).toInt(65535));
+
+        trend.channels.append(tch);
+        ++chIdx;
+    }
+    return trend;
+}
+
+QJsonObject trendConfigToJson(const TrendConfig &trend)
+{
+    QJsonArray chArr;
+    for (const TrendChannelConfig &ch : trend.channels) {
+        QJsonObject obj;
+        obj[QLatin1String("regId")]    = ch.regId;
+        obj[QLatin1String("name")]     = ch.name;
+        obj[QLatin1String("tag")]      = ch.tag;
+        obj[QLatin1String("unit")]     = ch.unit;
+        obj[QLatin1String("scale")]    = ch.scale;
+        obj[QLatin1String("isSigned")] = ch.isSigned;
+        obj[QLatin1String("minValue")] = ch.minValue;
+        obj[QLatin1String("maxValue")] = ch.maxValue;
+        chArr.append(obj);
+    }
+    QJsonObject tr;
+    tr[QLatin1String("sampleIntervalSec")] = trend.sampleIntervalSec;
+    tr[QLatin1String("channels")]          = chArr;
+    return tr;
+}
+
+// ---------------------------------------------------------------------------//
 // load from file
 // ---------------------------------------------------------------------------//
 AppConfig loadConfig(const QString &filePath)
@@ -101,27 +151,7 @@ AppConfig loadConfig(const QString &filePath)
     config.loginSecurity.autoLogout            = ls.value(QLatin1String("autoLogout")).toBool(true);
 
     // trend
-    const QJsonObject tr = root.value(QLatin1String("trend")).toObject();
-    config.trend.sampleIntervalSec = tr.value(QLatin1String("sampleIntervalSec")).toInt(10);
-
-    int chIdx = 0;
-    for (const QJsonValue &v : tr.value(QLatin1String("channels")).toArray()) {
-        const QJsonObject obj = v.toObject();
-
-        TrendChannelConfig tch;
-        tch.regId    = obj.value(QLatin1String("regId")).toInt(-1);
-        tch.name     = obj.value(QLatin1String("name")).toString();
-        tch.tag      = obj.value(QLatin1String("tag")).toString(
-                           QStringLiteral("CH_%1").arg(chIdx + 1, 2, 10, QLatin1Char('0')));
-        tch.unit     = obj.value(QLatin1String("unit")).toString();
-        tch.scale    = obj.value(QLatin1String("scale")).toDouble(1.0);
-        tch.isSigned = obj.value(QLatin1String("isSigned")).toBool(false);
-        tch.minValue = static_cast<quint16>(obj.value(QLatin1String("minValue")).toInt(0));
-        tch.maxValue = static_cast<quint16>(obj.value(QLatin1String("maxValue")).toInt(65535));
-
-        config.trend.channels.append(tch);
-        ++chIdx;
-    }
+    config.trend = trendConfigFromJson(root.value(QLatin1String("trend")).toObject());
 
     // hmi
     const QJsonObject hmi = root.value(QLatin1String("hmi")).toObject();
@@ -158,22 +188,7 @@ bool saveConfig(const QString &filePath, const AppConfig &config, QString &error
     ls[QLatin1String("minPasswordLength")]     = config.loginSecurity.minPasswordLength;
     ls[QLatin1String("autoLogout")]            = config.loginSecurity.autoLogout;
 
-    QJsonArray chArr;
-    for (const TrendChannelConfig &ch : config.trend.channels) {
-        QJsonObject obj;
-        obj[QLatin1String("regId")]    = ch.regId;
-        obj[QLatin1String("name")]     = ch.name;
-        obj[QLatin1String("tag")]      = ch.tag;
-        obj[QLatin1String("unit")]     = ch.unit;
-        obj[QLatin1String("scale")]    = ch.scale;
-        obj[QLatin1String("isSigned")] = ch.isSigned;
-        obj[QLatin1String("minValue")] = ch.minValue;
-        obj[QLatin1String("maxValue")] = ch.maxValue;
-        chArr.append(obj);
-    }
-    QJsonObject tr;
-    tr[QLatin1String("sampleIntervalSec")] = config.trend.sampleIntervalSec;
-    tr[QLatin1String("channels")]          = chArr;
+    const QJsonObject tr = trendConfigToJson(config.trend);
 
     QJsonObject hmi;
     hmi[QLatin1String("maxScreens")] = config.hmi.maxScreens;
@@ -263,6 +278,16 @@ QString checkModbusServerConfig(const ModbusServerConfig &modbusServer)
         return QStringLiteral("port must be 1-65535");
     if (modbusServer.slaveId < 1 || modbusServer.slaveId > 247)
         return QStringLiteral("slaveId must be 1-247");
+    return {};
+}
+
+QString checkTrendConfig(const TrendConfig &trend)
+{
+    const int s = trend.sampleIntervalSec;
+    if (s != 1 && s != 5 && s != 10 && s != 30 && s != 60)
+        return QStringLiteral("sampleIntervalSec must be 1, 5, 10, 30, or 60");
+    if (trend.channels.size() > 16)
+        return QStringLiteral("channels must not exceed 16");
     return {};
 }
 

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QList>
 
 #include "TrendFileWriter.h"
@@ -28,8 +29,13 @@ public:
     explicit TrendFileRecorder(DataCollection::Store::RegisterTable *regTable,
                                QObject *parent = nullptr);
 
+    // start() and stopByUser() are the user's choice and are remembered:
+    // after a restart resumeAfterRestart() starts a new file if recording
+    // was on. stop() is for shutdown and leaves that choice as it is.
     bool   start(const TrendConfig &config, QString &error);
     void   stop();
+    void   stopByUser();
+    void   resumeAfterRestart(const TrendConfig &config);
     bool   isRecording() const { return m_recording; }
     Status status() const;
 
@@ -38,6 +44,9 @@ private slots:
 
 private:
     void buildWriterConfig(const TrendConfig &config, TndWriterConfig &out) const;
+    static void setResumeMark(bool on);
+    void stopWithError(const QString &message);
+    bool ensureFreeSpace();   // false: storage is full and nothing is left to delete
     static quint8 scaleToDotpos(double scale);
 
     DataCollection::Store::RegisterTable *m_regTable;
@@ -49,6 +58,8 @@ private:
     QDateTime m_startTime;
     int       m_freq         = 10;
     QList<int> m_channelIds;
+    QList<bool> m_channelSigned;
+    QElapsedTimer m_spaceCheck;
     quint32   m_lastRecordCount = 0;
     qint64    m_lastFileSize    = 0;
 };

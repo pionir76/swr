@@ -150,11 +150,16 @@ QByteArray BackupManager::buildConfig()
     ls[QLatin1String("minPasswordLength")]     = cfg.loginSecurity.minPasswordLength;
     ls[QLatin1String("autoLogout")]            = cfg.loginSecurity.autoLogout;
 
+    // Trend channels refer to registers by unifiedAddress, which a device
+    // restore keeps, so they stay valid on the restored device.
+    const QJsonObject trend = trendConfigToJson(cfg.trend);
+
     QJsonObject root;
     root[QLatin1String("serial")]         = serial;
     root[QLatin1String("system")]         = sys;
     root[QLatin1String("modbus_server")]  = mbs;
     root[QLatin1String("login_security")] = ls;
+    root[QLatin1String("trend")]          = trend;
 
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }
@@ -181,6 +186,7 @@ QByteArray BackupManager::buildDevices(const DataCollection::Database::DeviceDat
         QJsonObject polling;
         polling[QLatin1String("intervalMs")]  = d.polling.intervalMs;
         polling[QLatin1String("retryCount")]  = d.polling.retryCount;
+        polling[QLatin1String("pollMode")]    = pollModeToString(d.polling.pollMode);
 
         QJsonObject obj;
         obj[QLatin1String("id")]          = d.id;

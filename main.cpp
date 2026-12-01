@@ -2,6 +2,11 @@
 #include <QFile>
 #include <QSaveFile>
 #include <QProcess>
+#include <QSocketNotifier>
+
+#include <csignal>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "config/AppConfig.h"
 #include "config/SystemConfig.h"
@@ -67,9 +72,50 @@ namespace DCModel = DataCollection::Model;
 namespace DCDB    = DataCollection::Database;
 namespace DCPoll  = DataCollection::Polling;
 
+//---------------------------------------------------------------------------//
+// SIGTERM (systemctl stop, reboot) and SIGINT end the event loop instead of
+// killing the process, so the code after app.exec() can close the trend file,
+// stop the pollers and flush the log queue. The handler only writes a byte to
+// a socket pair (async-signal-safe); the event loop reads it and quits.
+//---------------------------------------------------------------------------//
+static int s_signalPipe[2] = { -1, -1 };
+
+static void onTerminateSignal(int sig)
+{
+    const char c = static_cast<char>(sig);
+    const ssize_t written = ::write(s_signalPipe[0], &c, 1);
+    (void)written;
+}
+
+static void installTerminateHandler(QCoreApplication &app)
+{
+    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, s_signalPipe) != 0) {
+        qWarning() << "socketpair failed; SIGTERM will end the process without cleanup";
+        return;
+    }
+
+    auto *notifier = new QSocketNotifier(s_signalPipe[1], QSocketNotifier::Read, &app);
+    QObject::connect(notifier, &QSocketNotifier::activated, &app, [&app, notifier]() {
+        notifier->setEnabled(false);
+        char sig = 0;
+        const ssize_t got = ::read(s_signalPipe[1], &sig, 1);
+        (void)got;
+        Util::Logger::info(QStringLiteral("Signal %1 received, shutting down").arg(int(sig)));
+        app.quit();
+    });
+
+    struct sigaction action {};
+    action.sa_handler = onTerminateSignal;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESTART;
+    sigaction(SIGTERM, &action, nullptr);
+    sigaction(SIGINT,  &action, nullptr);
+}
+
 int main(int argc, char *argv[])
 {    
     QCoreApplication app(argc, argv);
+    installTerminateHandler(app);
 
     //-----------------------------------------------------------------//
     // Load Config
@@ -242,6 +288,8 @@ int main(int argc, char *argv[])
     // Create Trend File Recorder (start/stop controlled via API)
     //-----------------------------------------------------------------//
     TrendHandler::TrendFileRecorder trendFileRecorder(registerTable.get());
+    // Recording that was on when the device went down continues in a new file.
+    trendFileRecorder.resumeAfterRestart(config.trend);
 
     //-----------------------------------------------------------------//
     // Start API Server
@@ -261,8 +309,14 @@ int main(int argc, char *argv[])
     const int result = app.exec();
 
     //-----------------------------------------------------------//
-    // Flush remaining entries.
+    // Orderly stop: close the trend file, stop serving Modbus and
+    // polling, then flush the log queue last so every message above
+    // reaches the log database.
     //-----------------------------------------------------------//
+    trendFileRecorder.stop();
+    modbusTcpServer.stop();
+    pollingManager.stop();
+    Util::Logger::info(QStringLiteral("Application stopped."));
     Util::Logger::shutdown();
 
     return result;

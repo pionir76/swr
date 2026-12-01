@@ -29,6 +29,7 @@ void TcpWorker::run()
 {
     auto client = Comm::createDeviceClient(m_device.connection);
     Processor::DataCollector collector(m_device, m_deviceList, std::move(client));
+    collector.setRunFlag(&m_running);
     int    consecutiveErrors = 0;
     qint64 prevPollStart     = 0;
     bool   alarmRaised       = false;

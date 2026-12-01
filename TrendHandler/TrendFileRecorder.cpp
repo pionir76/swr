@@ -1,12 +1,29 @@
 #include "TrendFileRecorder.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStorageInfo>
 #include <cmath>
 #include <cstdlib>
 #include "../data_collection/model/UnifiedRegister.h"
 #include "../utils/Logger.h"
 
 namespace TrendHandler {
+
+// Free space kept on the trend storage: below kCleanFreeRatio the oldest
+// files are deleted; below kStopFreeRatio with nothing left to delete,
+// recording stops so the rest of the system can still write.
+static constexpr double kCleanFreeRatio = 0.10;
+static constexpr double kStopFreeRatio  = 0.05;
+static constexpr qint64 kSpaceCheckMs   = 60 * 1000;
+
+// Present while recording is on by the user's choice (see resumeAfterRestart).
+static QString resumeMarkPath()
+{
+    return QFileInfo(QStringLiteral(SR_DB_FILE)).absolutePath()
+         + QStringLiteral("/trend_recording");
+}
 
 TrendFileRecorder::TrendFileRecorder(DataCollection::Store::RegisterTable *regTable,
                                      QObject *parent)
@@ -49,18 +66,30 @@ bool TrendFileRecorder::start(const TrendConfig &config, QString &error)
         return false;
 
     m_channelIds.clear();
+    m_channelSigned.clear();
     const int chCnt = qMin(config.channels.size(), 16);  // guard: never exceed values[16]
-    for (int i = 0; i < chCnt; ++i)
+    for (int i = 0; i < chCnt; ++i) {
         m_channelIds.append(config.channels[i].regId);
+        m_channelSigned.append(config.channels[i].isSigned);
+    }
 
     m_freq      = config.sampleIntervalSec;
     m_startTime = now;
     m_recording = true;
 
     m_timer.start(m_freq * 1000);
+    setResumeMark(true);
 
     Util::Logger::info(QStringLiteral("TrendFileRecorder started: %1 (freq=%2s, channels=%3)")
                            .arg(m_filename).arg(m_freq).arg(m_channelIds.size()));
+
+    // Make room now rather than a minute into the file.
+    if (!ensureFreeSpace()) {
+        stopWithError(QStringLiteral("TrendFileRecorder: storage is full, recording stopped."));
+        error = QStringLiteral("Storage is full");
+        return false;
+    }
+    m_spaceCheck.start();
     return true;
 }
 
@@ -80,6 +109,88 @@ void TrendFileRecorder::stop()
 
     Util::Logger::info(QStringLiteral("TrendFileRecorder stopped: %1 (records=%2)")
                            .arg(m_filename).arg(m_lastRecordCount));
+}
+
+void TrendFileRecorder::stopByUser()
+{
+    stop();
+    setResumeMark(false);
+}
+
+void TrendFileRecorder::stopWithError(const QString &message)
+{
+    stop();
+    setResumeMark(false);
+    Util::Logger::error(message);
+}
+
+// ---------------------------------------------------------------------------
+// resumeAfterRestart — recording that was on when the process ended
+// continues in a new file.
+// ---------------------------------------------------------------------------
+void TrendFileRecorder::resumeAfterRestart(const TrendConfig &config)
+{
+    if (!QFile::exists(resumeMarkPath()))
+        return;
+
+    QString error;
+    if (start(config, error)) {
+        Util::Logger::info(QStringLiteral("Trend recording resumed after restart: %1").arg(m_filename));
+    } else {
+        setResumeMark(false);
+        Util::Logger::error(QStringLiteral("Trend recording not resumed after restart: %1").arg(error));
+    }
+}
+
+void TrendFileRecorder::setResumeMark(bool on)
+{
+    const QString path = resumeMarkPath();
+    if (!on) {
+        QFile::remove(path);
+        return;
+    }
+    if (QFile::exists(path))
+        return;
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        Util::Logger::warning(QStringLiteral("TrendFileRecorder: cannot write %1: %2")
+                                  .arg(path, f.errorString()));
+}
+
+// ---------------------------------------------------------------------------
+// ensureFreeSpace — deletes the oldest trend files (never the open one)
+// while free space is below kCleanFreeRatio.
+// ---------------------------------------------------------------------------
+bool TrendFileRecorder::ensureFreeSpace()
+{
+    QStorageInfo storage(QStringLiteral(SR_TFILE_DIR));
+    auto freeRatio = [&storage]() {
+        storage.refresh();
+        const qint64 total = storage.bytesTotal();
+        return total > 0 ? double(storage.bytesAvailable()) / double(total) : 1.0;
+    };
+
+    double ratio = freeRatio();
+    if (ratio >= kCleanFreeRatio)
+        return true;
+
+    // Names are yyMMdd_HHmmss.tnd, so name order is recording order
+    // even if the clock was changed since.
+    const QFileInfoList files = QDir(QStringLiteral(SR_TFILE_DIR))
+        .entryInfoList({QStringLiteral("*.tnd")}, QDir::Files, QDir::Name);
+
+    for (const QFileInfo &fi : files) {
+        if (ratio >= kCleanFreeRatio)
+            break;
+        if (m_recording && fi.fileName() == m_filename)
+            continue;
+        const qint64 size = fi.size();   // read before the file is gone
+        if (QFile::remove(fi.absoluteFilePath()))
+            Util::Logger::warning(QStringLiteral("Trend file deleted to free storage: %1 (%2 bytes)")
+                                      .arg(fi.fileName()).arg(size));
+        ratio = freeRatio();
+    }
+    return ratio >= kStopFreeRatio;
 }
 
 // ---------------------------------------------------------------------------
@@ -105,6 +216,9 @@ void TrendFileRecorder::onTimer()
     using RT = DataCollection::Model::RegisterType;
 
     quint16 values[16] = {};
+#ifndef SR_TREND_DEV_TESTDATA
+    const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
+#endif
 
     for (int i = 0; i < m_channelIds.size(); ++i) {
 #ifdef SR_TREND_DEV_TESTDATA
@@ -114,9 +228,14 @@ void TrendFileRecorder::onTimer()
         const double freq = 0.002   + i * 0.0003;
         values[i] = static_cast<quint16>(base + amp * std::sin(freq * ts + i));
 #else
+        // A value the HMI would show as bad (nothing read within 3 polling
+        // intervals, or never) is written as the no-value marker, not 0.
         const DataCollection::Model::RegisterState st = m_regTable->state(m_channelIds[i]);
-        if (!st.isValid)
+        if (DataCollection::Model::computeQuality(st, nowUtc) == DataCollection::Model::DataQuality::Bad) {
+            values[i] = m_channelSigned.value(i) ? TrendFileWriter::kNoValueSigned
+                                                 : TrendFileWriter::kNoValueUnsigned;
             continue;
+        }
         if (st.config.type == RT::Coil || st.config.type == RT::DiscreteInput)
             values[i] = (!st.rawCoils.isEmpty() && st.rawCoils[0]) ? 1 : 0;
         else
@@ -126,12 +245,17 @@ void TrendFileRecorder::onTimer()
 
     QString err;
     if (!m_writer.appendRecord(values, err)) {
-        const bool capacityExceeded = (err == QLatin1String("capacity_exceeded"));
-        stop();
-        if (capacityExceeded)
-            Util::Logger::error(QStringLiteral("TrendFileRecorder: capacity exceeded, recording stopped."));
+        if (err == QLatin1String("capacity_exceeded"))
+            stopWithError(QStringLiteral("TrendFileRecorder: capacity exceeded, recording stopped."));
         else
-            Util::Logger::error(QStringLiteral("TrendFileRecorder: write error, recording stopped: %1").arg(err));
+            stopWithError(QStringLiteral("TrendFileRecorder: write error, recording stopped: %1").arg(err));
+        return;
+    }
+
+    if (m_spaceCheck.elapsed() >= kSpaceCheckMs) {
+        m_spaceCheck.restart();
+        if (!ensureFreeSpace())
+            stopWithError(QStringLiteral("TrendFileRecorder: storage is full, recording stopped."));
     }
 }
 
