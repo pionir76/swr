@@ -1,5 +1,7 @@
 # Modbus 연속 레지스터 배치 읽기 설계
 
+> **설계 기록입니다(구현 전 계획).** 지금 동작은 `data-collection.md`를 보세요. 이후 바뀐 점: `RegisterField`는 `RegisterConfig`가 됐고, 단일 필드 읽기(`collectField`·`readField`)는 2026-12-01에 지웠습니다. 배치 읽기는 레지스터 타입별 함수 코드(FC01–FC04)를 쓰고, 응답 없는 장비는 그 주기의 나머지 배치를 건너뜁니다.
+
 ## 목표
 
 폴링 사이클마다 `RegisterField` 1개당 Modbus 요청 1건을 발생시키는 현재 구조를 개선하여,  

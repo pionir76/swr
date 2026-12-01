@@ -36,35 +36,6 @@ bool RegisterExecutor::isConnected() const
     return m_client && m_client->isConnected();
 }
 
-bool RegisterExecutor::readField(const Model::RegisterConfig &config,
-                                 QVector<quint16> &registerValues,
-                                 QVector<bool> &coilValues,
-                                 QString &error)
-{
-    if (!m_client) {
-        error = QStringLiteral("Device client is not initialized");
-        return false;
-    }
-
-    switch (config.type) {
-    case Model::RegisterType::Coil:
-    case Model::RegisterType::DiscreteInput:
-        return m_client->readBits(config.localAddress, config.length, coilValues, error);
-
-    case Model::RegisterType::HoldingRegister:
-    case Model::RegisterType::InputRegister:
-        if (!m_client->readWords(config.localAddress, config.length, registerValues, error)) {
-            return false;
-        }
-        registerValues = applyByteOrder(registerValues, effectiveByteOrder(config));
-        return true;
-
-    default:
-        error = QStringLiteral("Unsupported register type: %1").arg(Model::registerTypeToString(config.type));
-        return false;
-    }
-}
-
 bool RegisterExecutor::writeField(const Model::RegisterConfig &config,
                                   const QVector<quint16> &registerValues,
                                   const QVector<bool> &coilValues,

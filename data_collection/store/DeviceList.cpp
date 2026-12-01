@@ -63,6 +63,12 @@ void DeviceList::remove(int deviceId)
     m_devices.remove(deviceId);
 }
 
+bool DeviceList::contains(int deviceId) const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_devices.contains(deviceId);
+}
+
 Model::DeviceInfo DeviceList::get(int deviceId) const
 {
     QMutexLocker locker(&m_mutex);

@@ -18,7 +18,8 @@ public:
     void update(const Model::DeviceInfo& device);
     void remove(int deviceId);
 
-    Model::DeviceInfo get(int deviceId) const;
+    Model::DeviceInfo get(int deviceId) const;   // throws std::out_of_range for an unknown id
+    bool contains(int deviceId) const;
     QList<Model::DeviceInfo> getAll() const;
     Model::RegisterConfig findByRegisterId(int id, bool &found) const;
     Model::RegisterConfig findByUnifiedAddress(int unifiedAddress, bool &found) const;

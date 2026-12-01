@@ -29,7 +29,6 @@ set(SR_LOG_FILE          "/var/lib/swr/smartroute_log.db"    CACHE STRING "Log d
 set(SR_RESTORE_TEMP_DIR  "/tmp/swr_restore"                  CACHE STRING "Restore temp directory")
 set(SR_TFILE_DIR         "/trend_data"                       CACHE STRING "Trend file storage directory")
 
-set(SR_ETH_DEV       "eth0"               CACHE STRING "Ethernet interface device")
 set(SR_LOG_PRINT     1                    CACHE STRING "Enable log print: 0 or 1")
 set(SR_MAX_LOG_LINES 10000                CACHE STRING "Maximum log lines")
 set(SR_MAX_DEVICES   20                   CACHE STRING "Maximum devices")
@@ -41,7 +40,6 @@ message(STATUS "SR_LOG_FILE         : ${SR_LOG_FILE}")
 message(STATUS "SR_RESTORE_TEMP_DIR : ${SR_RESTORE_TEMP_DIR}")
 message(STATUS "SR_TFILE_DIR        : ${SR_TFILE_DIR}")
 
-message(STATUS "SR_ETH_DEV       : ${SR_ETH_DEV}")
 message(STATUS "SR_LOG_PRINT     : ${SR_LOG_PRINT}")
 message(STATUS "SR_MAX_LOG_LINES : ${SR_MAX_LOG_LINES}")
 message(STATUS "SR_MAX_DEVICES   : ${SR_MAX_DEVICES}")
@@ -106,6 +104,7 @@ add_executable(swr
   config/SystemConfig.h config/SystemConfig.cpp
   utils/NetworkPorts.h utils/NetworkPorts.cpp
   utils/PasswordHash.h utils/PasswordHash.cpp
+  utils/BuildInfo.h utils/BuildInfo.cpp
   modbus_server/ModbusTcpServer.h modbus_server/ModbusTcpServer.cpp
   maintenance/BackupModels.h
   maintenance/BackupManager.h maintenance/BackupManager.cpp
@@ -137,7 +136,6 @@ target_compile_definitions(swr PRIVATE
     SR_RESTORE_TEMP_DIR="${SR_RESTORE_TEMP_DIR}"
     SR_TFILE_DIR="${SR_TFILE_DIR}"
 
-    SR_ETH_DEV="${SR_ETH_DEV}"
     SR_LOG_PRINT=${SR_LOG_PRINT}
     SR_MAX_LOG_LINES=${SR_MAX_LOG_LINES}
     SR_MAX_DEVICES=${SR_MAX_DEVICES}
@@ -149,6 +147,18 @@ target_compile_definitions(swr PRIVATE
     SR_SCHEMA_VERSION=${SR_SCHEMA_VERSION}
     SR_LAST_UPDATE_DATE="${SR_LAST_UPDATE_DATE}"
 )
+
+# ---------------------------------------------------------------------------
+# Build info: the git commit, refreshed on every build (see cmake/buildinfo.cmake)
+# ---------------------------------------------------------------------------
+set(SR_BUILDINFO_HEADER "${CMAKE_BINARY_DIR}/generated/buildinfo.h")
+add_custom_target(swr_buildinfo
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_SOURCE_DIR} -DOUT=${SR_BUILDINFO_HEADER}
+            -P ${CMAKE_SOURCE_DIR}/cmake/buildinfo.cmake
+    BYPRODUCTS ${SR_BUILDINFO_HEADER}
+    COMMENT "Updating build info")
+add_dependencies(swr swr_buildinfo)
+target_include_directories(swr PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 include(GNUInstallDirs)
 install(TARGETS swr

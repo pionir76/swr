@@ -319,6 +319,9 @@ bool RestoreManager::apply(const QString &restoreId,
     QJsonDocument devicesDoc, registersDoc, usersDoc, hmiDoc, configDoc;
     if (options.devices && (!readDoc(QStringLiteral("devices.json"), devicesDoc) || !devicesDoc.isArray()))
         return reject(QStringLiteral("backup has no readable devices.json"));
+    if (options.devices && devicesDoc.array().size() > SR_MAX_DEVICES)
+        return reject(QStringLiteral("backup has %1 devices; this device takes at most %2")
+                          .arg(devicesDoc.array().size()).arg(SR_MAX_DEVICES));
     if (options.devices && backupHasRegisters
         && (!readDoc(QStringLiteral("registers.json"), registersDoc) || !registersDoc.isArray()))
         return reject(QStringLiteral("backup has no readable registers.json"));

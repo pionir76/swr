@@ -127,6 +127,7 @@ public:
 
 private:
     bool migrateHmiTagKinds(QString &error);
+    bool migrateTimestampsToLocal(QString &error);
 
     // Expr tags whose expression refers to a tag that does not exist,
     // as "ID (missing: A, B)" — for restore and import warnings.

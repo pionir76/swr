@@ -24,21 +24,6 @@ bool DataCollector::ensureConnected(QString &error)
     return true;
 }
 
-bool DataCollector::collectField(const Model::RegisterConfig &config,
-                                 QVector<quint16> &registerValues,
-                                 QVector<bool> &coilValues,
-                                 QString &error)
-{
-    if (!ensureConnected(error)){
-        return false;
-    }
-
-    return m_executor->readField(config,
-                                 registerValues,
-                                 coilValues,
-                                 error);
-}
-
 QList<DataCollector::RegisterBatch> DataCollector::buildBatches() const
 {
     //-----------------------------------------------------------//

@@ -45,8 +45,8 @@ static QString hmiTagsTableSql(const QString &table)
         "  decimals    INTEGER CHECK(decimals IS NULL OR decimals BETWEEN 0 AND 6),"
         "  param_init  TEXT,"
         "  param_value TEXT,"
-        "  created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-        "  updated_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        "  created_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),"
+        "  updated_at  TEXT    NOT NULL DEFAULT (datetime('now','localtime')),"
         "  CHECK((kind = 'register') = (register_id IS NOT NULL))"
         ")").arg(table);
 }
@@ -265,6 +265,57 @@ bool DeviceDatabase::resetSchema(QString& error)
 // the table is rebuilt once: every existing tag becomes a register tag.
 // Columns the new table does not have (the old "decimals") are dropped.
 //-----------------------------------------------------------//
+// ---------------------------------------------------------------------------
+// Timestamps written by SQLite (CURRENT_TIMESTAMP) were UTC while the system
+// log and HMI screens use the device's local time. Since 2026-12-01 every
+// write uses local time; this converts what was stored before, once.
+// PRAGMA user_version 1 marks a database whose timestamps are local.
+// ---------------------------------------------------------------------------
+bool DeviceDatabase::migrateTimestampsToLocal(QString &error)
+{
+    QSqlDatabase db = QSqlDatabase::database(m_connectionName);
+    QSqlQuery q(db);
+    if (!q.exec(QStringLiteral("PRAGMA user_version")) || !q.next()) {
+        error = q.lastError().text();
+        return false;
+    }
+    if (q.value(0).toInt() >= 1)
+        return true;
+    q.finish();
+
+    // A value SQLite cannot parse is left as it is.
+    const QStringList statements = {
+        QStringLiteral("UPDATE login_history SET timestamp = COALESCE(datetime(timestamp, 'localtime'), timestamp)"),
+        QStringLiteral("UPDATE users SET "
+                       "created_at = COALESCE(datetime(created_at, 'localtime'), created_at), "
+                       "updated_at = COALESCE(datetime(updated_at, 'localtime'), updated_at), "
+                       "last_login_at = COALESCE(datetime(last_login_at, 'localtime'), last_login_at)"),
+        QStringLiteral("UPDATE hmi_tags SET "
+                       "created_at = COALESCE(datetime(created_at, 'localtime'), created_at), "
+                       "updated_at = COALESCE(datetime(updated_at, 'localtime'), updated_at)"),
+        QStringLiteral("PRAGMA user_version = 1"),
+    };
+
+    if (!db.transaction()) {
+        error = db.lastError().text();
+        return false;
+    }
+    for (const QString &sql : statements) {
+        if (!q.exec(sql)) {
+            error = QStringLiteral("Timestamp migration failed: %1").arg(q.lastError().text());
+            db.rollback();
+            return false;
+        }
+    }
+    if (!db.commit()) {
+        error = db.lastError().text();
+        db.rollback();
+        return false;
+    }
+    Util::Logger::info(QStringLiteral("DB timestamps converted from UTC to local time"));
+    return true;
+}
+
 bool DeviceDatabase::migrateHmiTagKinds(QString &error)
 {
     QSqlDatabase db = QSqlDatabase::database(m_connectionName);
@@ -362,8 +413,8 @@ bool DeviceDatabase::initSchema(QString& error)
             "  failed_login_count INTEGER NOT NULL DEFAULT 0,"
             "  last_login_at TEXT,"
             "  last_login_ip TEXT,"
-            "  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-            "  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP"
+            "  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
+            "  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))"
             ")"
         ),
 
@@ -443,7 +494,7 @@ bool DeviceDatabase::initSchema(QString& error)
         QStringLiteral(
             "CREATE TABLE IF NOT EXISTS login_history ("
             "  id        INTEGER PRIMARY KEY AUTOINCREMENT,"
-            "  timestamp TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+            "  timestamp TEXT NOT NULL DEFAULT (datetime('now','localtime')),"
             "  username  TEXT NOT NULL,"
             "  action    TEXT NOT NULL CHECK(action IN ('login', 'logout')),"
             "  result    TEXT NOT NULL CHECK(result IN ('success', 'invalid_password', 'account_locked', 'account_disabled')),"
@@ -556,6 +607,9 @@ bool DeviceDatabase::initSchema(QString& error)
     addColumn(QStringLiteral("ALTER TABLE hmi_tags ADD COLUMN decimals INTEGER "
                              "CHECK(decimals IS NULL OR decimals BETWEEN 0 AND 6)"));
 
+    if (!migrateTimestampsToLocal(error))
+        return false;
+
     //-----------------------------------------------------------//
     // ensure default admin account exists
     // set password to "1234" if not exists and id is 0
@@ -573,8 +627,9 @@ bool DeviceDatabase::initSchema(QString& error)
         QSqlQuery ins(db);
         ins.prepare(QStringLiteral(
             "INSERT INTO users "
-            "(id, username, display_name, description, password_hash, role, status) "
-            "VALUES (0, 'admin', 'Administrator', 'Default administrator account', ?, 'admin', 'active')"
+            "(id, username, display_name, description, password_hash, role, status, created_at, updated_at) "
+            "VALUES (0, 'admin', 'Administrator', 'Default administrator account', ?, 'admin', 'active', "
+            "datetime('now','localtime'), datetime('now','localtime'))"
         ));
 
         ins.addBindValue(hash);
@@ -1100,9 +1155,10 @@ bool DeviceDatabase::insertUser(const Model::UserInfo &user, QString &error)
 
     q.prepare(QStringLiteral(
         "INSERT INTO users "
-        "(username, display_name, description, password_hash, role, status) "
+        "(username, display_name, description, password_hash, role, status, created_at, updated_at) "
         "VALUES "
-        "(:username, :display_name, :description, :password_hash, :role, :status)"
+        "(:username, :display_name, :description, :password_hash, :role, :status, "
+        "datetime('now','localtime'), datetime('now','localtime'))"
         ));
 
     q.bindValue(":username",     user.username);
@@ -1138,7 +1194,7 @@ bool DeviceDatabase::updateUser(const Model::UserInfo &user, QString &error)
         "role=:role, "
         "status=:status, "
         "failed_login_count=:failed_login_count, "
-        "updated_at=CURRENT_TIMESTAMP "
+        "updated_at=datetime('now','localtime') "
         "WHERE username=:username"
         ));
 
@@ -1258,7 +1314,7 @@ Model::LoginResult DeviceDatabase::validateUser(const QString &username,
     successQ.prepare(QStringLiteral(
         "UPDATE users SET "
         "failed_login_count=0, "
-        "last_login_at=CURRENT_TIMESTAMP, last_login_ip=:ip, "
+        "last_login_at=datetime('now','localtime'), last_login_ip=:ip, "
         "password_hash=:hash "
         "WHERE username=:username"));
 
@@ -1284,8 +1340,8 @@ bool DeviceDatabase::insertLoginHistory(const Model::LoginHistoryEntry &entry, Q
     QSqlQuery q(db);
 
     q.prepare(QStringLiteral(
-        "INSERT INTO login_history (username, action, result, ip) "
-        "VALUES (:username, :action, :result, :ip)"));
+        "INSERT INTO login_history (timestamp, username, action, result, ip) "
+        "VALUES (datetime('now','localtime'), :username, :action, :result, :ip)"));
 
     q.bindValue(":username", entry.username);
     q.bindValue(":action",   entry.action);
@@ -1676,8 +1732,8 @@ bool DeviceDatabase::restoreData(bool restoreDevices,
 
             q.prepare(QStringLiteral(
                 "INSERT INTO users "
-                "(username, display_name, description, password_hash, role, status) "
-                "VALUES (?, ?, ?, ?, ?, ?)"));
+                "(username, display_name, description, password_hash, role, status, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))"));
             q.addBindValue(username);
             q.addBindValue(obj[QLatin1String("displayName")].toString());
             q.addBindValue(obj[QLatin1String("description")].toString());
@@ -1873,8 +1929,8 @@ bool DeviceDatabase::replaceHmi(QSqlDatabase &db,
 
         q.prepare(QStringLiteral(
             "INSERT INTO hmi_tags "
-            "(id, name, register_id, unit, min_value, max_value, scale, access) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"));
+            "(id, name, register_id, unit, min_value, max_value, scale, access, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))"));
         q.addBindValue(id);
         q.addBindValue(obj[QLatin1String("name")].toString(QStringLiteral("")));
         q.addBindValue(registerId);
@@ -1946,7 +2002,8 @@ bool DeviceDatabase::replaceHmi(QSqlDatabase &db,
         q.prepare(QStringLiteral(
             "INSERT INTO hmi_tags "
             "(name,kind,register_id,unit,min_value,max_value,scale,access,value_type,expr,decimals,"
-            "param_init,param_value,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"));
+            "param_init,param_value,id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+            "datetime('now','localtime'),datetime('now','localtime'))"));
         bindHmiTagFields(q, tag);
         q.addBindValue(tag.id);
         if (!q.exec()) {
@@ -2017,7 +2074,8 @@ bool DeviceDatabase::replaceHmi(QSqlDatabase &db,
         q.prepare(QStringLiteral(
             "INSERT INTO hmi_tags "
             "(name,kind,register_id,unit,min_value,max_value,scale,access,value_type,expr,decimals,"
-            "param_init,param_value,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"));
+            "param_init,param_value,id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+            "datetime('now','localtime'),datetime('now','localtime'))"));
         bindHmiTagFields(q, tag);
         q.addBindValue(tag.id);
         if (!q.exec()) {
@@ -2230,7 +2288,8 @@ bool DeviceDatabase::insertHmiTag(const Model::HmiTag &tag, QString &error)
     q.prepare(QStringLiteral(
         "INSERT INTO hmi_tags "
         "(name,kind,register_id,unit,min_value,max_value,scale,access,value_type,expr,decimals,"
-        "param_init,param_value,id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)"));
+        "param_init,param_value,id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,"
+            "datetime('now','localtime'),datetime('now','localtime'))"));
     bindHmiTagFields(q, tag);
     q.addBindValue(tag.id);
     if (!q.exec()) { error = q.lastError().text(); return false; }
@@ -2244,7 +2303,7 @@ bool DeviceDatabase::updateHmiTag(const Model::HmiTag &tag, QString &error)
     q.prepare(QStringLiteral(
         "UPDATE hmi_tags SET name=?,kind=?,register_id=?,unit=?,min_value=?,max_value=?,scale=?,"
         "access=?,value_type=?,expr=?,decimals=?,param_init=?,param_value=?,"
-        "updated_at=CURRENT_TIMESTAMP WHERE id=?"));
+        "updated_at=datetime('now','localtime') WHERE id=?"));
     bindHmiTagFields(q, tag);
     q.addBindValue(tag.id);
     if (!q.exec()) { error = q.lastError().text(); return false; }

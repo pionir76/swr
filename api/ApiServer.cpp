@@ -10,6 +10,7 @@
 #include "../data_collection/polling/PollingManager.h"
 #include "../utils/Logger.h"
 #include "../utils/PasswordHash.h"
+#include "../utils/BuildInfo.h"
 #include "../utils/SystemMonitor.h"
 #include "../utils/NetworkPorts.h"
 #include "../TrendHandler/TrendFileRecorder.h"
@@ -324,12 +325,20 @@ void ApiServer::setupRoutes()
 // ---------------------------------------------------------------------------
 // Helper
 // ---------------------------------------------------------------------------
+// Every error response carries a body: { "error": "<reason>" }.
+static QHttpServerResponse jsonError(const QString &message, QHttpServerResponse::StatusCode status)
+{
+    QJsonObject e;
+    e[QLatin1String("error")] = message;
+    return QHttpServerResponse(e, status);
+}
+
 std::optional<QHttpServerResponse> ApiServer::requireAuth(const QHttpServerRequest &request, RequiredRole required) const
 {
     const QByteArray auth = request.value("Authorization");
 
     if (auth.isEmpty()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+        return jsonError(QStringLiteral("Authentication required"), QHttpServerResponse::StatusCode::Unauthorized);
     }
 
     const QString token = bearerToken(request);
@@ -341,7 +350,7 @@ std::optional<QHttpServerResponse> ApiServer::requireAuth(const QHttpServerReque
 
         auto it = m_sessions.find(token);
         if (it == m_sessions.end()){
-            return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+            return jsonError(QStringLiteral("Session not found"), QHttpServerResponse::StatusCode::Unauthorized);
         }
 
         // A session ends after sessionTimeoutMinutes without an authenticated request.
@@ -357,7 +366,7 @@ std::optional<QHttpServerResponse> ApiServer::requireAuth(const QHttpServerReque
 
     if (expired) {
         Util::Logger::info(QStringLiteral("Session expired: %1").arg(username));
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+        return jsonError(QStringLiteral("Session expired"), QHttpServerResponse::StatusCode::Unauthorized);
     }
 
     if (required == RequiredRole::Any)
@@ -368,7 +377,7 @@ std::optional<QHttpServerResponse> ApiServer::requireAuth(const QHttpServerReque
     
     const Model::UserInfo user = m_db->loadUser(username, found, dbError);
     if (!found || !dbError.isEmpty())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+        return jsonError(QStringLiteral("User not found"), QHttpServerResponse::StatusCode::Unauthorized);
 
     const bool isAdmin   = (user.role == Model::UserRole::Admin);
     const bool isManager = (user.role == Model::UserRole::Manager);
@@ -480,7 +489,7 @@ QHttpServerResponse ApiServer::handleLogin(const QHttpServerRequest &request)
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
 
     if (!doc.isObject()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
     }
 
     const QJsonObject body = doc.object();
@@ -556,7 +565,7 @@ QHttpServerResponse ApiServer::handleLogin(const QHttpServerRequest &request)
         m_db->insertLoginHistory(hist, histError);
 
         Util::Logger::warning(QStringLiteral("Login failed (bad credentials): %1 from %2").arg(username, ip));
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+        return jsonError(QStringLiteral("Invalid username or password"), QHttpServerResponse::StatusCode::Unauthorized);
     }
     }
 }
@@ -943,10 +952,15 @@ QHttpServerResponse ApiServer::handlePostDevice(const QHttpServerRequest &reques
         return conflict;
     }
 
+    // The serial polling cycle and the web pages are sized for this many devices.
+    if (m_deviceList->getAll().size() >= SR_MAX_DEVICES)
+        return jsonError(QStringLiteral("Device limit reached (max %1)").arg(SR_MAX_DEVICES),
+                         QHttpServerResponse::StatusCode::Conflict);
+
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
 
     if (!doc.isObject()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
     }
 
     const QJsonObject body = doc.object();
@@ -1038,7 +1052,7 @@ QHttpServerResponse ApiServer::handlePutDevice(const QHttpServerRequest &request
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const int deviceId = id.toInt();
     Model::DeviceInfo device;
@@ -1119,8 +1133,12 @@ QHttpServerResponse ApiServer::handlePutDevice(const QHttpServerRequest &request
     if (device.polling.pollMode == Model::PollingConfig::PollMode::Manual
         && device.status.lastPollDurationMs > 0
         && device.polling.intervalMs < static_cast<int>(device.status.lastPollDurationMs * 1.2)) {
-        resp["warning"] = QStringLiteral("설정 주기(%1ms)가 실측 소요시간(%2ms)보다 짧습니다")
+        // warningCode and the two numbers let the web show its own wording.
+        resp["warning"] = QStringLiteral("Polling interval (%1 ms) is shorter than the measured poll time (%2 ms)")
                           .arg(device.polling.intervalMs).arg(device.status.lastPollDurationMs);
+        resp["warningCode"]        = QStringLiteral("interval_shorter_than_poll");
+        resp["intervalMs"]         = device.polling.intervalMs;
+        resp["lastPollDurationMs"] = static_cast<qint64>(device.status.lastPollDurationMs);
     }
     return QHttpServerResponse(resp);
 }
@@ -1134,10 +1152,13 @@ QHttpServerResponse ApiServer::handleDeleteDevice(const QHttpServerRequest &requ
     if (rejectIfPolling(conflict)) 
         return conflict;
 
+    if (!m_deviceList->contains(id.toInt()))
+        return jsonError(QStringLiteral("Device not found"), QHttpServerResponse::StatusCode::NotFound);
+
     QString error;
     if (!syncDeleteDevice(id.toInt(), error)) {
         Util::Logger::error(QStringLiteral("deleteDevice failed: %1").arg(error));
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::InternalServerError);
+        return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
     }
 
     Util::Logger::info(QStringLiteral("Device deleted: id=%1").arg(id));
@@ -1226,7 +1247,7 @@ QHttpServerResponse ApiServer::handlePostRegister(const QHttpServerRequest &requ
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     const QString tagName = body.value("tagName").toString().trimmed();
@@ -1312,7 +1333,7 @@ QHttpServerResponse ApiServer::handlePutRegister(const QHttpServerRequest &reque
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     const QString tagName = body.value("tagName").toString().trimmed();
@@ -1398,12 +1419,16 @@ QHttpServerResponse ApiServer::handleDeleteRegister(const QHttpServerRequest &re
     if (rejectIfPolling(conflict))
         return conflict;
 
+    bool found = false;
+    m_deviceList->findByRegisterId(registerId.toInt(), found);
+    if (!found)
+        return jsonError(QStringLiteral("Register not found: id=%1").arg(registerId),
+                         QHttpServerResponse::StatusCode::NotFound);
+
     QString error;
     if (!syncDeleteRegister(registerId.toInt(), error)) {
         Util::Logger::error(QStringLiteral("deleteRegister failed: %1").arg(error));
-        QJsonObject err;
-        err["error"] = error;
-        return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+        return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
     }
 
     Util::Logger::info(QStringLiteral("Register deleted: id=%1").arg(registerId));
@@ -1439,7 +1464,7 @@ QHttpServerResponse ApiServer::handleWriteRegister(const QHttpServerRequest &req
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     if (!body.contains("rawValues")) {
@@ -1660,7 +1685,7 @@ QHttpServerResponse ApiServer::handleGetUsers(const QHttpServerRequest &request)
     const QList<Model::UserInfo> users = m_db->loadUsers(error);
     if (!error.isEmpty()) {
         Util::Logger::error(QStringLiteral("loadUsers failed: %1").arg(error));
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::InternalServerError);
+        return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
     }
 
     // Only an admin manages accounts (user-management policy); other roles see
@@ -1699,7 +1724,7 @@ QHttpServerResponse ApiServer::handlePostUser(const QHttpServerRequest &request)
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     
@@ -1803,13 +1828,13 @@ QHttpServerResponse ApiServer::handleDeleteUser(const QHttpServerRequest &reques
     //-------------------------------------------------------------------------------//
     if (user.id == 0) {
         QJsonObject err;
-        err["error"] = QStringLiteral("admin 계정은 삭제할 수 없습니다.");
+        err["error"] = QStringLiteral("The admin account cannot be deleted");
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Forbidden);
     }
 
     if (!m_db->deleteUser(username, error)) {
         Util::Logger::error(QStringLiteral("deleteUser failed: %1").arg(error));
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::InternalServerError);
+        return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
     }
 
     const int ended = removeUserSessions(username);
@@ -1834,7 +1859,7 @@ QHttpServerResponse ApiServer::handlePutUser(const QHttpServerRequest &request,
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
 
     if (!doc.isObject()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
     }
 
     QString dbError;
@@ -1925,7 +1950,7 @@ QHttpServerResponse ApiServer::handlePutUserPassword(const QHttpServerRequest &r
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
 
     if (!doc.isObject()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
     }
 
     const QJsonObject body = doc.object();
@@ -1946,7 +1971,7 @@ QHttpServerResponse ApiServer::handlePutUserPassword(const QHttpServerRequest &r
     
     Model::UserInfo callerInfo = m_db->loadUser(caller, found, dbError);
     if (!found || !dbError.isEmpty()){
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::Unauthorized);
+        return jsonError(QStringLiteral("User not found"), QHttpServerResponse::StatusCode::Unauthorized);
     }
 
     found = false;
@@ -2022,7 +2047,7 @@ QHttpServerResponse ApiServer::handlePutUserStatus(const QHttpServerRequest &req
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     QString dbError;
     bool found = false;
@@ -2047,7 +2072,7 @@ QHttpServerResponse ApiServer::handlePutUserStatus(const QHttpServerRequest &req
     //---------------------------------------------------------------------------//
     if (user.id == 0) {
         QJsonObject err;
-        err[QLatin1String("error")] = QStringLiteral("admin 계정의 status는 변경할 수 없습니다.");
+        err[QLatin1String("error")] = QStringLiteral("The admin account status cannot be changed");
 
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Forbidden);
     }
@@ -2190,7 +2215,7 @@ QHttpServerResponse ApiServer::handlePutSecurityPolicy(const QHttpServerRequest 
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
 
@@ -2390,7 +2415,7 @@ QHttpServerResponse ApiServer::handlePutConfigSerial(const QHttpServerRequest &r
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     AppConfig config = loadConfig(QStringLiteral(SR_CONFIG_FILE));
@@ -2427,7 +2452,7 @@ QHttpServerResponse ApiServer::handlePutConfigSystem(const QHttpServerRequest &r
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     AppConfig config = loadConfig(QStringLiteral(SR_CONFIG_FILE));
@@ -2468,7 +2493,7 @@ QHttpServerResponse ApiServer::handlePutConfigModbusServer(const QHttpServerRequ
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
 
@@ -2534,6 +2559,8 @@ QHttpServerResponse ApiServer::handleGetSystemInfo(const QHttpServerRequest &req
     info[QLatin1String("zcode")]          = SR_ZCODE;
     info[QLatin1String("schemaVersion")]  = SR_SCHEMA_VERSION;
     info[QLatin1String("lastUpdateDate")] = SR_LAST_UPDATE_DATE;
+    info[QLatin1String("buildCommit")]    = Util::buildCommit();
+    info[QLatin1String("buildTime")]      = Util::buildTime();
 
     QJsonObject disk;
     disk[QLatin1String("total")]       = total;
@@ -3030,12 +3057,6 @@ static QFuture<QHttpServerResponse> readyResponse(QHttpServerResponse &&response
     return QtFuture::makeReadyValueFuture(std::move(response));
 }
 
-static QHttpServerResponse jsonError(const QString &message, QHttpServerResponse::StatusCode status)
-{
-    QJsonObject e;
-    e[QLatin1String("error")] = message;
-    return QHttpServerResponse(e, status);
-}
 
 // `timedatectl show` as key=value pairs; empty when it fails.
 static QHash<QString, QString> timedatectlShow()
@@ -3747,7 +3768,7 @@ QHttpServerResponse ApiServer::handlePostHmiTag(const QHttpServerRequest &reques
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     const QString id = body.value(QLatin1String("id")).toString().trimmed();
@@ -3840,7 +3861,7 @@ QHttpServerResponse ApiServer::handlePutHmiTag(const QHttpServerRequest &request
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     Model::HmiTag tag;
     tag.id = id;
@@ -4454,7 +4475,7 @@ QHttpServerResponse ApiServer::handlePutHmiProject(const QHttpServerRequest &req
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
 
@@ -4572,7 +4593,7 @@ QHttpServerResponse ApiServer::handlePostHmiScreen(const QHttpServerRequest &req
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     const QString id       = body.value(QLatin1String("id")).toString().trimmed();
@@ -4643,7 +4664,7 @@ QHttpServerResponse ApiServer::handlePutHmiScreen(const QHttpServerRequest &requ
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
 
@@ -5176,7 +5197,7 @@ QHttpServerResponse ApiServer::handlePutTrendConfig(const QHttpServerRequest &re
 
     const QJsonDocument doc = QJsonDocument::fromJson(request.body());
     if (!doc.isObject())
-        return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     const QJsonObject body = doc.object();
     AppConfig config = loadConfig(QStringLiteral(SR_CONFIG_FILE));

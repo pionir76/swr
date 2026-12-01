@@ -69,8 +69,6 @@ bool PcLinkSumTCPClient::readWords(int address, int count,
         return false;
     }
 
-    // qDebug() << "PCLink SUM TCP: request:" << request << "response:" << response;
-
     return parseRsdResponse(response, count, out, error);
 }
 

@@ -11,6 +11,7 @@
 #include "config/AppConfig.h"
 #include "config/SystemConfig.h"
 #include "utils/Logger.h"
+#include "utils/BuildInfo.h"
 
 #include "data_collection/database/DeviceDatabase.h"
 #include "data_collection/store/RegisterTable.h"
@@ -160,11 +161,11 @@ int main(int argc, char *argv[])
     applyNtpConfig(config.system.ntpServer);
 
     Util::Logger::info(
-        QStringLiteral("Application started. Version: %1 Revision: %2 SpecialCode: Z%3 Last Update Date:%4")
+        QStringLiteral("Application started. Version: %1 Revision: %2 SpecialCode: Z%3 Build: %4 (%5)")
         .arg(SR_VERSION)
         .arg(SR_REVISION)
         .arg(SR_ZCODE)
-        .arg(SR_LAST_UPDATE_DATE)
+        .arg(Util::buildCommit(), Util::buildTime())
     );
 
     // Port addresses come from the OS image; log what is actually up.

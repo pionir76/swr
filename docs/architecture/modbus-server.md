@@ -21,9 +21,9 @@ SmartRoute가 수집한 레지스터 데이터를 외부 시스템(HMI, SCADA �
             ▼
     ModbusServerImpl         ← QModbusTcpServer 서브클래스 (ModbusTcpServer.cpp 내부)
      ├─ readData() 오버라이드  → RegisterTable 직접 조회 (항상 최신값)
-     └─ setData() 오버라이드  → readOnly 체크 후 허용 or Modbus Exception 응답
+     └─ writeData() 오버라이드 → 쓸 수 있는지 검사 후 쓰기 큐로 전달, 아니면 예외 0x04
             │
-            ├── RegisterTable    (폴링 결과 저장소, unifiedRegisterId 기준 인덱싱)
+            ├── RegisterTable    (폴링 결과 저장소, unifiedAddress 기준 인덱싱)
             └── DeviceList       (RegisterConfig 조회, 쓰기 큐)
 ```
 
@@ -37,7 +37,7 @@ Qt는 이 동작을 두 가상 함수로 커스터마이즈할 수 있도록 설
 | 가상 함수 | 기본 동작 | 오버라이드 후 |
 |-----------|-----------|---------------|
 | `readData()` | 내부 이미지에서 값 반환 | `RegisterTable::state(addr)` 직접 조회 → 항상 최신 폴링값 |
-| `setData()` | 내부 이미지에 값 저장 | readOnly 체크 → 차단 시 Modbus Exception, 허용 시 기본 동작 |
+| `writeData()` | 내부 이미지에 값 저장 | 검사 후 `DeviceList::enqueueWrite`. `false`를 돌려주면 Qt가 예외 0x04로 응답 |
 
 `ModbusServerImpl`은 이 두 함수를 오버라이드하기 위한 최소 서브클래스다.
 외부에 노출할 필요가 없으므로 헤더 없이 `ModbusTcpServer.cpp` 안에만 정의한다.
@@ -46,11 +46,13 @@ Qt는 이 동작을 두 가상 함수로 커스터마이즈할 수 있도록 설
 
 ## 주소 매핑 정책
 
-**`modbusAddress == unifiedRegisterId`** — 별도 매핑 테이블 없이 직접 대응한다.
+**`modbusAddress == unifiedAddress`** — 별도 매핑 테이블 없이 직접 대응한다.
 
-`unifiedRegisterId`는 시스템 전체에서 유일한 레지스터 식별자로:
+`unifiedAddress`는 시스템 전체에서 유일한 레지스터 식별자로:
 - **자동 배정**: 1 ~ 4999 (등록 순서대로 DB가 배정)
-- **수동 지정**: 5000 이상 (API에서 사용자가 직접 지정 가능)
+- **수동 지정**: 5000 ~ 65534 (API에서 사용자가 직접 지정 가능)
+
+서버의 Holding Register 블록은 **0 ~ 65534 전체**다. 요청 때마다 주소로 레지스터를 찾으므로, 레지스터를 추가·변경·삭제해도 서버를 다시 시작할 필요가 없다. 레지스터가 없는 주소는 0을 읽고, 쓰기는 무시한다(정상 응답).
 
 마스터가 Modbus 주소 X를 요청하면 곧바로 `RegisterTable::state(X)`를 조회한다.
 
@@ -74,18 +76,16 @@ Qt는 이 동작을 두 가상 함수로 커스터마이즈할 수 있도록 설
 ### 쓰기 (FC06 / FC16 — Holding Register Write)
 
 ```
-마스터 쓰기 요청 (주소 X, 값 V)
-    → Qt가 setData() 호출
-    → DeviceList::findByUnifiedId(X) 로 RegisterConfig 조회
-         ├─ 레지스터 없음 or readOnly == true
-         │       → return false → Qt가 Modbus Exception 자동 응답
-         └─ writable
-                 → QModbusTcpServer::setData() (내부 이미지 갱신)
-                 → dataWritten 시그널 발생
-                 → onDataWritten() 슬롯
-                 → DeviceList::enqueueWrite(deviceId, WriteRequest)
-                 → SerialWorker / TcpWorker가 실제 장비에 전파
+마스터 쓰기 요청 (주소 X.., 값 V..)
+    → Qt가 writeData() 호출 (dataWritten 시그널은 쓰지 않음: 같은 값이면 Qt가 생략함)
+    → forwardWrite(): 주소마다 DeviceList::findByUnifiedAddress
+         ├─ 하나라도 쓸 수 없으면 → return false → 예외 0x04, 아무것도 쓰지 않음
+         └─ 모두 쓸 수 있으면
+                 → DeviceList::enqueueWrite(deviceId, WriteRequest)  (coil이면 coilValues)
+                 → 다음 폴링 주기에 DataCollector::flushWrites가 장비로 보냄
 ```
+
+쓸 수 없는 경우: 읽기 전용, 비활성 장비, input register·discrete input, `length` 2 이상, coil에 0·1이 아닌 값, 폴링이 멈춰 있을 때(쓰기 큐가 닫혀 있음).
 
 ---
 
@@ -98,7 +98,7 @@ Qt는 이 동작을 두 가상 함수로 커스터마이즈할 수 있도록 설
 | `Coil`, `DiscreteInput` | `rawCoils[0]` → `false=0x0000`, `true=0x0001` |
 | `HoldingRegister`, `InputRegister` | `rawRegisters[0]` 그대로 |
 
-쓰기 허용 여부는 원본 장비 타입이 아닌 `RegisterConfig.readOnly` 플래그로만 결정한다.
+여러 워드 레지스터(`length` 2 이상)는 첫 워드만 노출한다. 통신이 끊겨도 마지막 값을 그대로 낸다(Modbus에는 값 품질을 알릴 방법이 없음).
 
 ---
 
@@ -114,6 +114,6 @@ Qt는 이 동작을 두 가상 함수로 커스터마이즈할 수 있도록 설
 
 ## 주의 사항
 
-- Modbus 표준 포트 502는 Linux에서 root 권한 필요 → 배포 환경에서 `cap_net_bind_service` 부여 또는 iptables로 고포트 → 502 전환 고려
+- 502는 특권 포트다. swr은 root로 실행되므로 그대로 연다.
+- 서버 켜기·포트·국번 변경은 설정 저장 뒤 재시작해야 적용된다(`PUT /api/config/modbus-server`).
 - `RegisterTable`은 폴링 스레드와 공유되므로 `state()` 같은 뮤텍스 보호 API를 통해서만 접근해야 한다
-- `start()` 호출 시점의 `DeviceList` 기준으로 Holding Register 블록 범위를 결정한다. 이후 레지스터가 추가되면 서버를 재시작해야 새 주소가 적용된다

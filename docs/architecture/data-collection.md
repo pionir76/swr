@@ -163,7 +163,7 @@ swr/
 - `PollingConfig` : 폴링 주기(ms), 재시도 횟수
 - `RegisterState` : `RegisterConfig` + 수집된 실시간 값, 스케일 적용 결과, 유효성 상태, 마지막 갱신 시각
 - `UserInfo` : 사용자 ID/명/비밀번호 해시·솔트/권한(User/Manager/Admin)
-- `WriteRequest` : 레지스터 쓰기 요청 정보 (RegisterField + rawValues/coilValues)
+- `WriteRequest` : 레지스터 쓰기 요청 정보 (RegisterConfig + rawValues/coilValues)
 
 ### 4) `comm/`
 
@@ -180,7 +180,7 @@ swr/
 - `pclink/PcLinkClient` : Samwontech PCLink ASCII over RS485, `SerialBus&` 사용
 - `pclink/PcLinkSumTCPClient` : Samwontech PCLink+SUM over TCP (QTcpSocket, RSD/WSD 연속 읽기/쓰기)
 - `DeviceClientFactory` : `DeviceConnection` 설정을 바탕으로 적합한 `IDeviceClient` 생성. 시리얼 프로토콜은 `SerialBus*`를 추가 인자로 받음
-- `RegisterExecutor` : `RegisterField` 기반 읽기/쓰기 실행, 바이트 오더 처리, 최대 읽기 수량 제한(64 words/coils), 배치 읽기(`readBatch`) 지원
+- `RegisterExecutor` : `RegisterConfig` 기반 읽기/쓰기 실행, 바이트 오더 처리, 최대 읽기 수량 제한(64 words/coils), 배치 읽기(`readBatch`) 지원
 
 ### 5) `polling/`
 
@@ -190,7 +190,7 @@ swr/
 주요 파일
 
 - `PollingManager` : 장비 목록에서 Serial/TCP를 분리, `SerialWorker`와 `TcpWorker`를 생성·관리
-- `SerialWorker` : QThread 기반. 스레드 시작 시 `SerialBus`를 생성하고 포트를 오픈한 뒤, `DeviceClientFactory`로 각 장비의 클라이언트를 생성하여 `DataCollector`에 전달. 모든 Serial 장비를 순차 폴링 (RS485 단일 버스 특성상 순차 처리)
+- `SerialWorker` : QThread 기반. 스레드 시작 시 `SerialBus`를 생성하고 포트를 오픈한 뒤, `DeviceClientFactory`로 각 장비의 클라이언트를 생성하여 `DataCollector`에 전달. 모든 Serial 장비를 순차 폴링 (RS485 단일 버스 특성상 순차 처리). 포트를 열 수 없거나 쓰다가 고장 나면(`SerialBus::hasFatalError`) 닫고 5초마다 다시 열며, 그동안 장비는 `serial bus not open` 오류로 보고
 - `TcpWorker` : QThread 기반, 장비 1개당 독립 스레드로 TCP 폴링. `DeviceClientFactory`로 클라이언트를 생성하여 `DataCollector`에 전달
 
 ### 6) `processor/`
@@ -200,7 +200,10 @@ swr/
 
 주요 파일
 
-- `DataCollector` : 생성자에서 `unique_ptr<IDeviceClient>`를 받아 즉시 `RegisterExecutor`를 구성함. `initialize()` 없음. `collectAllFields()`로 연속 주소 필드를 배치로 묶어 단일 요청 처리, `flushWrites()`로 WriteRequest 큐 처리
+- `DataCollector` : 생성자에서 `unique_ptr<IDeviceClient>`를 받아 즉시 `RegisterExecutor`를 구성함. `initialize()` 없음.
+  - `collectAllFields()`: 연속 주소 필드를 배치로 묶어 단일 요청 처리. 타입별 함수 코드(coil FC01, discrete input FC02, holding FC03, input FC04). 한 배치가 **응답 없음**(타임아웃·연결 실패·포트 닫힘, `IDeviceClient::lastFailureWasSilence`)으로 실패하면 그 장비의 나머지 배치는 보내지 않고 같은 오류로 채움. 장비가 예외로 응답한 경우는 계속 진행
+  - `flushWrites()`: WriteRequest 큐를 순서대로 처리. 실패하면 같은 레지스터에 더 나중 값이 있을 때는 버리고, 없으면 `retryCount`만큼 남은 요청과 함께 큐 앞에 되돌려 다음 주기에 다시 보냄. 끝내 실패하면 시스템 로그 WARN
+  - 워커의 실행 플래그(`setRunFlag`)가 꺼지면 다음 요청 전에 멈추므로, 폴링 정지는 요청 하나 길이 안에 끝남
 
 ### 7) `store/`
 
@@ -210,26 +213,27 @@ swr/
 
 주요 파일
 
-- `RegisterTable` : 실시간 레지스터/코일 상태 저장소, UnifiedRegister 관리 (스케일 적용, 범위 검사 포함)
-- `DeviceList` : 메모리 내 장비 목록 캐시, 런타임 상태 갱신, WriteRequest 큐 관리
+- `RegisterTable` : 실시간 레지스터/코일 상태 저장소(unifiedAddress 키). 원본 값만 보관하고 스케일·범위는 계산하지 않음
+- `DeviceList` : 메모리 내 장비 목록 캐시, 런타임 상태 갱신, WriteRequest 큐 관리. 폴링이 멈춰 있으면 쓰기를 받지 않음(`setAcceptingWrites`)
 
 ### 8) `utils/`
 
 - 공통 유틸리티
-- 로깅 (파일 + QDebug 출력, 최대 라인 수 순환), 네트워크 설정 (ip 명령 래퍼)
+- `Logger`(SQLite 비동기 로거, `logging.md`), `SystemMonitor`(리소스), `NetworkPorts`(포트 상태 읽기), `PasswordHash`, `BuildInfo`
 
 ## 프로그램 시작 순서 (Startup Flow)
 
 ```
 [1] main.cpp
-    config.json 로드 → AppConfig 파싱 (없으면 factoryReset으로 기본값 생성)
+    SIGTERM·SIGINT 처리기 설치 (받으면 이벤트 루프를 끝내고 정리 순서로 진행)
+    config.json 로드 → AppConfig 파싱 (없으면 기본값 생성, 읽을 수 없으면 .unreadable로 옮기고 기본값 생성)
     SystemConfig::init(config) — 전역 설정 등록
     → Logger 초기화 (SR_LOG_FILE, 최대 SR_MAX_LOG_LINES 줄)
-    → 네트워크 설정 적용 (현재 주석 처리, 필요 시 활성화)
+    → NTP 서버 설정을 /etc/ntp.conf에 반영 (이더넷 주소는 OS 이미지가 고정)
 
 [2] DeviceDatabase
     SQLite DB 오픈 (SR_DB_FILE)
-    장비 목록 (DeviceInfo + DeviceConnection + RegisterField + PollingConfig) 조회
+    장비 목록 (DeviceInfo + DeviceConnection + RegisterConfig + PollingConfig) 조회
 
 [3] DeviceList
     DeviceDatabase에서 읽어온 DeviceInfo 목록으로 메모리 캐시 초기화
@@ -259,6 +263,10 @@ swr/
       RegisterTable.updateState() 갱신
       DataCollector.flushWrites() → WriteRequest 큐 처리
       DeviceList.updateStatus() (폴링 성공/실패 상태 갱신)
+
+[7] 이어서 ModbusTcpServer(설정으로 켠 경우), SystemMonitor, TrendFileRecorder(녹화 중에 꺼졌으면 새 파일로 재개), ApiServer 순으로 시작
+
+[종료] app.exec() 반환 뒤: 트렌드 파일 닫기 → Modbus 서버 정지 → 폴링 정지 → Logger::shutdown() (남은 로그 기록)
 ```
 
 ## 데이터 흐름
@@ -267,7 +275,7 @@ swr/
 2. `DeviceList`가 목록을 메모리에 캐시하고, `PollingManager`가 Serial/TCP 분류 후 Worker 스레드를 시작한다.
 3. `SerialWorker`는 스레드 시작 시 `SerialBus`를 생성하고 포트를 오픈한 뒤, 장비별 클라이언트를 생성하여 `DataCollector`에 전달한다. 이후 모든 `DataCollector`가 동일한 `SerialBus`를 공유하므로 RS485 포트 충돌이 없다.
 4. 각 Worker는 폴링 주기마다 `DataCollector.collectAllFields()`를 호출한다. 내부에서 연속 주소 필드를 배치로 묶어 `RegisterExecutor.readBatch()` → `IDeviceClient`로 최소 횟수의 통신을 수행한다.
-5. 읽어온 데이터는 `RegisterTable.updateState()`로 전달되어 스케일 적용, 범위 검사 후 실시간 상태가 갱신된다.
+5. 읽어온 원본 데이터는 `RegisterTable.updateState()`로 전달되어 실시간 상태가 갱신된다(스케일·범위는 웹이 계산).
 6. 웹 UI에서 API 요청이 오면 `ApiServer`(QHttpServer)가 수신하여 `DeviceDatabase` 또는 `RegisterTable`을 조회하고 JSON으로 응답한다.
 7. 장비 등록/수정/삭제 시 `DeviceDatabase`와 `DeviceList` 양쪽을 동기화(`syncAddDevice` 등)한다.
 8. 레지스터 PUT/DELETE는 DB의 `id` 컬럼을 식별자로 사용한다 (address+type 조합 불가).

@@ -10,14 +10,14 @@ Modbus RTU/TCP/ASCII, PCLink 등 프로토콜에 무관하게 동일한 저장 �
 ## 내부 저장소 구조
 
 ```
-m_states: QHash<unifiedRegisterId, RegisterState>
+m_states: QHash<unifiedAddress, RegisterState>
 ```
 
 | 저장소 | 역할 |
 |--------|------|
 | `m_states` | 레지스터 상태: 원시값(rawRegisters/rawCoils), 마지막 갱신 시각, 오류 |
 
-> `unifiedRegisterId`는 DB INSERT 시 `DeviceDatabase::insertRegister`에서 확정된다. 런타임 ID 발급 로직 없음.
+> `unifiedAddress`는 DB INSERT 시 `DeviceDatabase::insertRegister`에서 확정된다. 런타임 ID 발급 로직 없음.
 > 원시값(raw)은 별도 테이블 없이 `RegisterState.rawRegisters` / `RegisterState.rawCoils` 에 직접 저장된다.
 
 ---
@@ -28,7 +28,7 @@ m_states: QHash<unifiedRegisterId, RegisterState>
 폴링 결과 도착
     │
     ▼
-config.unifiedRegisterId  ← DB에서 로드 시 이미 확정된 값 (< 0이면 즉시 리턴)
+config.unifiedAddress  ← DB에서 로드 시 이미 확정된 값 (< 0이면 즉시 리턴)
     │
     ▼
 entry.config = config  ← RegisterConfig 전체 갱신 (초기화 및 폴링 재시작 후 최신화)
@@ -56,38 +56,38 @@ m_states[unifiedId] = entry  (저장 완료)
 |---|---|
 | `config` | `RegisterConfig` 파라미터 전체 |
 | `config.deviceId` | `RegisterConfig.deviceId` |
-| `config.address` | `RegisterConfig.address` |
+| `config.localAddress` | `RegisterConfig.localAddress` (장비 안의 주소) |
 | `pollingIntervalMs` | `int pollingIntervalMs` 파라미터 |
 
 ---
 
-## `unifiedRegisterId` — ID 관리
+## `unifiedAddress` — ID 관리
 
-`unifiedRegisterId`는 DB INSERT 시 `DeviceDatabase::insertRegister`에서 확정됩니다.
+`unifiedAddress`는 DB INSERT 시 `DeviceDatabase::insertRegister`에서 확정됩니다.
 
 ### 범위 정책 (`DeviceModels.h`)
 
 | 범위 | 용도 | 상수 |
 |---|---|---|
 | 1 ~ 4999 | 자동 할당 전용 | `kAutoUnifiedIdMax = 4999` |
-| 5000 ~ 65535 | 수동 지정 전용 | `kManualUnifiedIdMin = 5000` |
+| 5000 ~ 65534 | 수동 지정 전용 | `kManualUnifiedIdMin = 5000`, `kManualUnifiedIdMax = 65534` |
 
-- **자동 할당** (`unifiedRegisterId` 미지정 시): `WHERE unified_register_id < 5000` 범위 내 `MAX + 1` 부여. 범위 소진 시 에러 반환.
-- **수동 지정** (`unifiedRegisterId` 직접 전달 시): `0 ≤ id < 5000` 이면 API에서 400 BadRequest 반환.
+- **자동 할당** (`unifiedAddress` 미지정 시): `WHERE unified_register_id < 5000` 범위 내 `MAX + 1` 부여. 범위 소진 시 에러 반환.
+- **수동 지정** (`unifiedAddress` 직접 전달 시): `0 ≤ id < 5000` 이면 API에서 400 BadRequest 반환.
 - DB에 `UNIQUE INDEX (unified_register_id WHERE >= 0)` 로 중복 방지.
 
 > 이 정책의 목적: 사용자가 수동으로 높은 번지(예: 5555)를 지정해도 자동 할당 번지가 영향받지 않음.
 
 ### Modbus Server 주소 표기
 
-`unifiedRegisterId`가 Modbus PDU 주소로 직접 사용됩니다.
+`unifiedAddress`가 Modbus PDU 주소로 직접 사용됩니다.
 
 ```
-전통 5자리 표기 = 40000 + unifiedRegisterId
-예) unifiedRegisterId=1 → 40001,  unifiedRegisterId=5000 → 45000
+전통 5자리 표기 = 40000 + unifiedAddress
+예) unifiedAddress=1 → 40001,  unifiedAddress=5000 → 45000
 ```
 
-`RegisterTable`은 ID를 발급하지 않으며, `config.unifiedRegisterId` 값을 그대로 사용합니다.
+`RegisterTable`은 ID를 발급하지 않으며, `config.unifiedAddress` 값을 그대로 사용합니다.
 
 ---
 
@@ -112,30 +112,28 @@ m_states[unifiedId] = entry  (저장 완료)
 
 | 항목 | 정책 |
 |---|---|
-| 레지스터 타입 | 원본 타입 무관하게 **Holding Register(FC03) 단일 타입**으로 고정 노출 |
-| 비트형 변환 | `rawCoils[0]` → `false=0x0000`, `true=0x0001` (16비트 워드) |
-| 쓰기 가능 여부 | `RegisterConfig.readOnly` 플래그로 결정 (readOnly=true → Exception Code 0x01) |
-| 주소 체계 | `unifiedRegisterId` == Modbus 주소 (기본값), 웹 UI에서 수동 변경 가능 |
+| 레지스터 타입 | 원본 타입과 상관없이 **Holding Register 영역 하나**로 노출 (FC03 읽기, FC06·FC16 쓰기) |
+| 주소 | `unifiedAddress` == Modbus 주소. 주소표는 0–65534 전체이고, 레지스터가 없는 주소는 0을 읽음 |
+| 비트형 | `rawCoils[0]` → `0x0000` / `0x0001` |
+| 여러 워드 레지스터 | 첫 워드만 노출. 쓰기는 거부 |
+| 쓰기 거부 (예외 0x04) | 읽기 전용, 비활성 장비, input register·discrete input, `length` 2 이상, coil에 0·1 아닌 값, 폴링 정지 중. FC16은 하나라도 걸리면 전체 거부 |
 
 ### 데이터 흐름
 
 ```
 [외부 Modbus 마스터]
-    │ FC03 Read / FC06·FC16 Write
+    │ FC03 읽기 / FC06·FC16 쓰기
     ▼
-ModbusTcpServer
-    ├─ 읽기: RegisterAddressMap → unifiedId → RegisterTable::state(id) → 응답
-    └─ 쓰기: RegisterAddressMap → RegisterConfig → PollingManager::enqueueWrite → 실제 장비 전파
+ModbusTcpServer (QModbusTcpServer의 readData/writeData 재정의)
+    ├─ 읽기: 주소 → RegisterTable::state(주소) → 첫 워드
+    └─ 쓰기: 주소 → DeviceList::findByUnifiedAddress → DeviceList::enqueueWrite
+             → 다음 폴링 주기에 DataCollector::flushWrites가 장비로 보냄
 ```
 
-### 주소 매핑 (`RegisterAddressMap`)
-
-- 기본: `modbusAddress == unifiedRegisterId` (별도 설정 불필요)
-- 수동 지정: DB `modbus_address_map` 테이블에 영구 저장
-- 중복 방지: `isAddressInUse()` 확인 후 `setCustomAddress()` 호출
+요청마다 주소를 찾아보므로 레지스터를 추가·변경·삭제해도 서버를 다시 시작할 필요가 없습니다.
 
 ---
 
 ## 요약
 
-> **"폴링 원시값을 받아서 → unifiedRegisterId 키로 저장하고 → 스레드 안전하게 캐싱하는 인메모리 상태 테이블 — 외부 Modbus 마스터에게 Holding Register로 단일 노출"**
+> **"폴링 원시값을 받아서 → unifiedAddress를 키로 스레드 안전하게 보관하는 인메모리 상태 테이블. 웹 API, HMI, 트렌드, Modbus 서버가 모두 여기서 읽음"**

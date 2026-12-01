@@ -26,11 +26,6 @@ public:
                   std::shared_ptr<Store::DeviceList> deviceList,
                   std::unique_ptr<Comm::IDeviceClient> client);
 
-    bool collectField(const Model::RegisterConfig &config,
-                      QVector<quint16> &registerValues,
-                      QVector<bool> &coilValues,
-                      QString &error);
-
     QList<FieldResult> collectAllFields();
 
     void flushWrites();

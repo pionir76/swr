@@ -11,9 +11,10 @@
 
 | 항목 | 값 |
 |------|-----|
-| 최대 보관 건수 | 1000건 (`SR_MAX_LOG_LINES`, CMakeLists.txt에서 변경 가능) |
-| 삭제 방식 | 1000건 초과 시 오래된 항목부터 자동 삭제 (`trimIfNeeded`) |
+| 최대 보관 건수 | 10,000건 (`SR_MAX_LOG_LINES`, CMakeLists.txt에서 변경 가능) |
+| 삭제 방식 | 보관 건수를 넘으면 오래된 항목부터 자동 삭제 (`trimIfNeeded`, 같은 트랜잭션) |
 | 기록 방식 | 비동기 큐 → 전용 Writer 스레드 → 500ms 배치 flush |
+| 큐 상한 | 2,000건. DB에 쓸 수 없어 넘치면 오래된 것부터 버리고, 버린 건수를 나중에 WARN 한 줄로 남김 |
 | 경보 조건 | 장비 통신 상태 전환 시에만 기록 (매 폴링 아님) |
 
 ---
@@ -46,7 +47,7 @@ class Logger : public QThread {
 public:
     static bool initialize(const QString &dbPath,
                            bool printToDebug = false,
-                           int maxLines = 1000);
+                           int maxLines = 1000);   // main.cpp passes SR_MAX_LOG_LINES
     static void shutdown();
 
     static void info(const QString &message);
@@ -63,7 +64,7 @@ public:
 ```
 
 - `initialize()` → `main.cpp`에서 최초 1회 호출, 내부 writer 스레드 시작
-- `shutdown()` → `main.cpp`의 `app.exec()` 반환 후 호출, 잔여 큐 flush 후 종료
+- `shutdown()` → `main.cpp`의 `app.exec()` 반환 후(SIGTERM·SIGINT 포함) 다른 모듈을 멈춘 뒤 마지막에 호출, 잔여 큐 flush 후 종료
 - `info/warning/error` → 어느 스레드에서나 호출 가능 (큐에 push하고 즉시 반환)
 - `fetch()` → 호출 스레드별 읽기 전용 커넥션으로 DB 직접 조회
 
@@ -95,7 +96,7 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 ```
 
-DB 파일 경로: `SR_LOG_FILE` (기본값: `/var/log/swr/smartroute_log.db`)  
+DB 파일 경로: `SR_LOG_FILE` (기본값: `/var/lib/swr/smartroute_log.db`, 플래시라 재부팅 뒤에도 남음)  
 장비 DB(`SR_DB_FILE`)와 **별도 파일**로 관리된다.
 
 ---
