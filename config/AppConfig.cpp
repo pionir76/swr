@@ -33,7 +33,7 @@ AppConfig factoryDefaultConfig()
     cfg.modbusServer.slaveId = 1;
 
     cfg.loginSecurity.maxFailedAttempts     = 5;
-    cfg.loginSecurity.sessionTimeoutMinutes = 30;
+    cfg.loginSecurity.sessionTimeoutMinutes = 0;   // no automatic logout
     cfg.loginSecurity.minPasswordLength     = 8;
     cfg.loginSecurity.autoLogout            = true;
 
@@ -146,7 +146,7 @@ AppConfig loadConfig(const QString &filePath)
     // login_security
     const QJsonObject ls = root.value(QLatin1String("login_security")).toObject();
     config.loginSecurity.maxFailedAttempts     = ls.value(QLatin1String("maxFailedAttempts")).toInt(5);
-    config.loginSecurity.sessionTimeoutMinutes = ls.value(QLatin1String("sessionTimeoutMinutes")).toInt(30);
+    config.loginSecurity.sessionTimeoutMinutes = ls.value(QLatin1String("sessionTimeoutMinutes")).toInt(0);
     config.loginSecurity.minPasswordLength     = ls.value(QLatin1String("minPasswordLength")).toInt(8);
     config.loginSecurity.autoLogout            = ls.value(QLatin1String("autoLogout")).toBool(true);
 
@@ -295,8 +295,8 @@ QString checkLoginSecurity(const LoginSecurityConfig &loginSecurity)
 {
     if (loginSecurity.maxFailedAttempts < 1 || loginSecurity.maxFailedAttempts > 20)
         return QStringLiteral("maxFailedAttempts must be 1-20");
-    if (loginSecurity.sessionTimeoutMinutes < 1 || loginSecurity.sessionTimeoutMinutes > 1440)
-        return QStringLiteral("sessionTimeoutMinutes must be 1-1440");
+    if (loginSecurity.sessionTimeoutMinutes < 0 || loginSecurity.sessionTimeoutMinutes > 1440)
+        return QStringLiteral("sessionTimeoutMinutes must be 0-1440");
     if (loginSecurity.minPasswordLength < 4 || loginSecurity.minPasswordLength > 32)
         return QStringLiteral("minPasswordLength must be 4-32");
     return {};

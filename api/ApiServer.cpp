@@ -366,13 +366,18 @@ std::optional<QHttpServerResponse> ApiServer::requireAuth(const QHttpServerReque
 
         auto it = m_sessions.find(token);
         if (it == m_sessions.end()){
+            // Tell a session pushed out by the login limit apart from any other.
+            if (m_evictedTokens.contains(token))
+                return jsonError(QStringLiteral("Session ended by a newer login (max %1 sessions)")
+                                     .arg(SR_MAX_WEB_SESSIONS),
+                                 QHttpServerResponse::StatusCode::Unauthorized);
             return jsonError(QStringLiteral("Session not found"), QHttpServerResponse::StatusCode::Unauthorized);
         }
 
-        // A session ends after sessionTimeoutMinutes without an authenticated request.
+        // With a timeout set, a session ends after that long without a request.
         const qint64 now = m_sessionClock.elapsed();
         username = it->username;
-        if (now - it->lastUsedMs > m_sessionTimeoutMs) {
+        if (m_sessionTimeoutMs > 0 && now - it->lastUsedMs > m_sessionTimeoutMs) {
             m_sessions.erase(it);
             expired = true;
         } else {
@@ -417,20 +422,42 @@ QString ApiServer::createSession(const QString &username)
 {
     const QString token = QUuid::createUuid().toString(QUuid::WithoutBraces);
 
+    //-----------------------------------------------------------//
+    // At most SR_MAX_WEB_SESSIONS at a time. The new login always
+    // succeeds. Expired sessions (timeout set) are dropped first; if
+    // that is not enough the session idle the longest makes room,
+    // which also clears sessions left by closed browsers. Its token is
+    // remembered for a while so its next request can be told why it
+    // ended.
+    //-----------------------------------------------------------//
     QStringList expiredUsers;
+    QStringList endedUsers;
     {
         QMutexLocker locker(&m_sessionMutex);
         const qint64 now = m_sessionClock.elapsed();
 
-        // Sessions left behind by closed browsers are dropped here, so the table
-        // stays small without a cleanup timer.
-        for (auto it = m_sessions.begin(); it != m_sessions.end(); ) {
-            if (now - it->lastUsedMs > m_sessionTimeoutMs) {
-                expiredUsers.append(it->username);
-                it = m_sessions.erase(it);
-            } else {
-                ++it;
+        if (m_sessionTimeoutMs > 0) {
+            for (auto it = m_sessions.begin(); it != m_sessions.end(); ) {
+                if (now - it->lastUsedMs > m_sessionTimeoutMs) {
+                    expiredUsers.append(it->username);
+                    it = m_sessions.erase(it);
+                } else {
+                    ++it;
+                }
             }
+        }
+
+        while (m_sessions.size() >= SR_MAX_WEB_SESSIONS) {
+            auto oldest = m_sessions.begin();
+            for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it)
+                if (it->lastUsedMs < oldest->lastUsedMs)
+                    oldest = it;
+
+            endedUsers.append(oldest->username);
+            m_evictedTokens.append(oldest.key());
+            while (m_evictedTokens.size() > 32)
+                m_evictedTokens.removeFirst();
+            m_sessions.erase(oldest);
         }
 
         m_sessions.insert(token, Session{username, now});
@@ -438,6 +465,9 @@ QString ApiServer::createSession(const QString &username)
 
     for (const QString &user : std::as_const(expiredUsers))
         Util::Logger::info(QStringLiteral("Session expired: %1").arg(user));
+    for (const QString &user : std::as_const(endedUsers))
+        Util::Logger::info(QStringLiteral("Session of %1 ended: %2 logged in and at most %3 sessions are allowed")
+                               .arg(user, username).arg(SR_MAX_WEB_SESSIONS));
 
     return token;
 }
@@ -478,7 +508,7 @@ int ApiServer::removeOtherSessions(const QString &exceptToken)
 void ApiServer::setSessionTimeout(int minutes)
 {
     QMutexLocker locker(&m_sessionMutex);
-    m_sessionTimeoutMs = static_cast<qint64>(minutes) * 60 * 1000;
+    m_sessionTimeoutMs = minutes > 0 ? static_cast<qint64>(minutes) * 60 * 1000 : 0;
 }
 
 QString ApiServer::bearerToken(const QHttpServerRequest &request)
@@ -2295,10 +2325,12 @@ QHttpServerResponse ApiServer::handlePutSecurityPolicy(const QHttpServerRequest 
         ls.maxFailedAttempts = v;
     }
     if (body.contains(QLatin1String("sessionTimeoutMinutes"))) {
-        const int v = body.value(QLatin1String("sessionTimeoutMinutes")).toInt();
-        if (v < 1 || v > 1440) {
+        // 0 means "no automatic logout", so a non-number must not turn into 0.
+        const QJsonValue jv = body.value(QLatin1String("sessionTimeoutMinutes"));
+        const int v = jv.isDouble() && jv.toDouble() == std::floor(jv.toDouble()) ? jv.toInt() : -1;
+        if (v < 0 || v > 1440) {
             QJsonObject err;
-            err[QLatin1String("error")] = QStringLiteral("sessionTimeoutMinutes must be 1–1440");
+            err[QLatin1String("error")] = QStringLiteral("sessionTimeoutMinutes must be 0–1440");
             return QHttpServerResponse(err, QHttpServerResponse::StatusCode::BadRequest);
         }
         ls.sessionTimeoutMinutes = v;

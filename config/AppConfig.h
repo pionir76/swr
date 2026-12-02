@@ -28,7 +28,7 @@ struct ModbusServerConfig {
 
 struct LoginSecurityConfig {
     int  maxFailedAttempts     = 5;
-    int  sessionTimeoutMinutes = 30;
+    int  sessionTimeoutMinutes = 0;    // 0 = sessions never expire (no automatic logout)
     int  minPasswordLength     = 8;
     bool autoLogout            = true;
 };

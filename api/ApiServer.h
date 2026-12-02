@@ -59,7 +59,7 @@ private:
     // Reboots a few seconds later from outside swr.service. restoreTime:
     // time zone and NTP back to the image defaults first (factory reset).
     static void scheduleReboot(bool restoreTime);
-    void setSessionTimeout(int minutes);
+    void setSessionTimeout(int minutes);   // 0 = sessions never expire
     static QString bearerToken(const QHttpServerRequest &request);
 
     // return 409 while polling status, when ask modify.
@@ -202,10 +202,14 @@ private:
         qint64  lastUsedMs = 0;  // m_sessionClock time of the last authenticated request
     };
 
-    // requireAuth() is const but refreshes lastUsedMs and drops expired sessions.
+    // A session ends after sessionTimeoutMinutes without a request, unless
+    // that is 0 (no automatic logout, the default). At most SR_MAX_WEB_SESSIONS
+    // exist; a new login first drops expired ones, then ends the one idle the
+    // longest. requireAuth() is const but refreshes lastUsedMs.
     mutable QMutex m_sessionMutex;
     mutable QHash<QString, Session> m_sessions;  // token → session
-    qint64 m_sessionTimeoutMs = 0;               // guarded by m_sessionMutex
+    QStringList m_evictedTokens;                 // recently ended by a newer login (oldest first)
+    qint64 m_sessionTimeoutMs = 0;               // 0 = never; guarded by m_sessionMutex
     QElapsedTimer m_sessionClock;                // monotonic: unaffected by NTP or manual time changes
 };
 
