@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -334,6 +335,18 @@ bool RestoreManager::apply(const QString &restoreId,
 
     const QJsonArray  devicesArr   = devicesDoc.array();
     const QJsonArray  registersArr = registersDoc.array();
+
+    // Same per-device register limit as adding one from the web.
+    if (options.devices) {
+        QHash<int, int> perDevice;
+        for (const QJsonValue &v : registersArr) {
+            const int count = ++perDevice[v.toObject().value(QLatin1String("deviceId")).toInt()];
+            if (count > SR_MAX_REGISTERS_PER_DEVICE)
+                return reject(QStringLiteral("backup has a device with more than %1 registers; "
+                                             "this device takes at most %1 per device")
+                                  .arg(SR_MAX_REGISTERS_PER_DEVICE));
+        }
+    }
     const QJsonArray  usersArr     = usersDoc.array();
     const QJsonObject hmiObj       = hmiDoc.object();
 

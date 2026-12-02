@@ -1262,6 +1262,23 @@ QHttpServerResponse ApiServer::handlePostRegister(const QHttpServerRequest &requ
     if (!doc.isObject())
         return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
+    //-----------------------------------------------------------//
+    // Per-device register limit (sized for the polling cycle; 2026-12-02).
+    // Devices already over it keep their registers; only adding is refused.
+    //-----------------------------------------------------------//
+    {
+        const int devId = deviceId.toInt();
+        const QList<Model::DeviceInfo> devices = m_deviceList->getAll();
+        const auto it = std::find_if(devices.cbegin(), devices.cend(),
+                                     [devId](const Model::DeviceInfo &d) { return d.id == devId; });
+        if (it == devices.cend())
+            return jsonError(QStringLiteral("Device not found"), QHttpServerResponse::StatusCode::NotFound);
+        if (it->registers.size() >= SR_MAX_REGISTERS_PER_DEVICE)
+            return jsonError(QStringLiteral("Register limit reached for this device (max %1)")
+                                 .arg(SR_MAX_REGISTERS_PER_DEVICE),
+                             QHttpServerResponse::StatusCode::Conflict);
+    }
+
     const QJsonObject body = doc.object();
     const QString tagName = body.value("tagName").toString().trimmed();
     const QString typeStr = body.value("type").toString().trimmed();

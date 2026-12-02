@@ -48,7 +48,7 @@
   - Input Register는 FC04, Discrete Input은 FC02로 읽습니다.
   - 첫 요청에 응답이 없는 장비는 그 주기의 나머지 요청을 보내지 않습니다.
   - 시리얼 포트를 열 수 없으면 5초마다 다시 엽니다.
-  - 장비는 최대 `SR_MAX_DEVICES`(20)대까지 등록할 수 있습니다.
+  - 장비는 최대 `SR_MAX_DEVICES`(20)대, 레지스터는 장비당 최대 `SR_MAX_REGISTERS_PER_DEVICE`(50)개까지 등록할 수 있습니다.
 - **값**
   - 서버는 원본(raw) 워드만 저장하고 내보냅니다. 배율·부호 해석은 웹이 합니다.
   - `byteOrder`는 **워드 순서**만 바꿉니다(워드 안의 바이트는 그대로).
@@ -111,6 +111,7 @@ cmake --build build/wrynose-Release -j8
 | `SR_RESTORE_TEMP_DIR` | `/tmp/swr_restore` | 복원 임시 폴더 |
 | `SR_API_PORT` | `8080` | REST API 포트 |
 | `SR_MAX_DEVICES` | `20` | 등록할 수 있는 최대 장비 수 |
+| `SR_MAX_REGISTERS_PER_DEVICE` | `50` | 장비당 최대 레지스터 수 |
 | `SR_MAX_LOG_LINES` | `10000` | 시스템 로그 보관 건수 |
 | `SR_LOG_PRINT` | `1` | 로그를 표준 출력(journal)에도 씀 |
 | `SR_VERSION` · `SR_REVISION` · `SR_ZCODE` | `1` · `0` · `0` | 제품 버전 정보 |
