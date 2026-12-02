@@ -2,13 +2,19 @@
 
 #include <QModbusTcpServer>
 #include <QModbusDataUnit>
+#include <QDateTime>
 #include <QtNetwork/QTcpSocket>
 #include <QtCore/QSet>
+
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
 
 #include "../data_collection/store/RegisterTable.h"
 #include "../data_collection/store/DeviceList.h"
 #include "../data_collection/model/DeviceModels.h"
 #include "../data_collection/model/UnifiedRegister.h"
+#include "../utils/Logger.h"
 
 namespace ModbusServer {
 
@@ -49,8 +55,29 @@ public:
         return writeFn ? writeFn(unit) : false;
     }
 
+    //-----------------------------------------------------------//
+    // At most SR_MAX_MODBUS_CLIENTS masters at a time; a further one is
+    // refused (Qt closes the socket when this returns false).
+    // Keepalive drops a master that vanished without closing (power
+    // loss, cable pulled) after about 90 s, so it does not hold a place:
+    // idle 60 s, then 3 probes 10 s apart.
+    //-----------------------------------------------------------//
     bool acceptNewConnection(QTcpSocket *newClient) override
     {
+        if (m_clients.size() >= SR_MAX_MODBUS_CLIENTS) {
+            emit clientRefused(newClient->peerAddress().toString());
+            return false;
+        }
+
+        newClient->setSocketOption(QAbstractSocket::KeepAliveOption, 1);
+        const qintptr fd = newClient->socketDescriptor();
+        if (fd >= 0) {
+            const int idle = 60, interval = 10, count = 3;
+            ::setsockopt(int(fd), IPPROTO_TCP, TCP_KEEPIDLE,  &idle,     sizeof idle);
+            ::setsockopt(int(fd), IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof interval);
+            ::setsockopt(int(fd), IPPROTO_TCP, TCP_KEEPCNT,   &count,    sizeof count);
+        }
+
         m_clients.insert(newClient);
         emit clientConnected(newClient->peerAddress().toString());
         return true;
@@ -73,6 +100,7 @@ public:
 
 signals:
     void clientConnected(const QString &ip);
+    void clientRefused(const QString &ip);
 
 private:
     QSet<QTcpSocket *> m_clients;
@@ -160,6 +188,21 @@ bool ModbusTcpServer::start(quint16 port, int slaveId, QString &error)
                 server->removeClient(socket);
                 emit clientDisconnected(ip);
                 emit connectionCountChanged(connectionCount());
+            });
+
+    connect(server, &ModbusServerImpl::clientRefused,
+            this, [this](const QString &ip) {
+                emit clientRefused(ip);
+                ++m_refusedSinceLog;
+                const qint64 now = QDateTime::currentMSecsSinceEpoch();
+                if (now - m_lastRefusalLogMs >= 60000) {
+                    Util::Logger::warning(
+                        QStringLiteral("Modbus TCP connection from %1 refused: %2 masters already connected "
+                                       "(max %2); %3 refused in the last minute")
+                            .arg(ip).arg(SR_MAX_MODBUS_CLIENTS).arg(m_refusedSinceLog));
+                    m_lastRefusalLogMs = now;
+                    m_refusedSinceLog  = 0;
+                }
             });
 
     server->installConnectionObserver(server);

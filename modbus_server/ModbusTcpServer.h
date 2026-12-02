@@ -39,6 +39,7 @@ signals:
     void connectionCountChanged(int count);
     void clientConnected(const QString &ip);
     void clientDisconnected(const QString &ip);
+    void clientRefused(const QString &ip);   // SR_MAX_MODBUS_CLIENTS already connected
 
 private:
     bool forwardWrite(const QModbusDataUnit &unit);
@@ -50,6 +51,11 @@ private:
 
     quint16 m_port    = 502;
     int     m_slaveId = 1;
+
+    // Refusals are logged at most once a minute: a master retrying every
+    // second would otherwise fill the log.
+    qint64  m_lastRefusalLogMs = 0;
+    int     m_refusedSinceLog  = 0;
 };
 
 } // namespace ModbusServer

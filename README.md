@@ -62,6 +62,7 @@
   - Holding Register 주소 = 레지스터 `unifiedAddress`(0–65534)
   - 레지스터를 바꾸면 재시작 없이 반영됩니다.
   - 여러 워드 레지스터는 첫 워드만 다룹니다.
+  - 동시 연결은 최대 `SR_MAX_MODBUS_CLIENTS`(4)개이고, 5번째는 바로 끊습니다. 사라진 마스터는 keepalive로 약 90초 뒤 정리합니다.
 - **트렌드 녹화**
   - 최대 16채널, 주기 1·5·10·30·60초, `.tnd` 바이너리 파일(파일당 최대 4GB)
   - 값이 없으면 구분 값(0xFFFF / 0x8000)을 기록합니다. 여러 워드 레지스터는 첫 워드만 기록합니다.
@@ -112,6 +113,7 @@ cmake --build build/wrynose-Release -j8
 | `SR_API_PORT` | `8080` | REST API 포트 |
 | `SR_MAX_DEVICES` | `20` | 등록할 수 있는 최대 장비 수 |
 | `SR_MAX_REGISTERS_PER_DEVICE` | `50` | 장비당 최대 레지스터 수 |
+| `SR_MAX_MODBUS_CLIENTS` | `4` | Modbus TCP 서버 동시 연결 수 |
 | `SR_MAX_LOG_LINES` | `10000` | 시스템 로그 보관 건수 |
 | `SR_LOG_PRINT` | `1` | 로그를 표준 출력(journal)에도 씀 |
 | `SR_VERSION` · `SR_REVISION` · `SR_ZCODE` | `1` · `0` · `0` | 제품 버전 정보 |
