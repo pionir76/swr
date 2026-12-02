@@ -41,19 +41,19 @@ public:
     static void warning(const QString &message);
     static void error(const QString &message);
 
-    // level/from/to empty = unfiltered. Newest first.
-    static QList<LogEntry> fetch(int limit,
-                                 int offset,
-                                 const QString &level,
-                                 const QString &from,
-                                 const QString &to,
-                                 QString &error);
+    // Filters; an empty one does not filter.
+    struct Query {
+        QList<LogLevel> levels;     // any of these
+        QString         from;       // see timestampBound() in Logger.cpp
+        QString         to;
+        qint64          afterId = -1;   // only entries with a larger id
+    };
+
+    // Newest first.
+    static QList<LogEntry> fetch(const Query &query, int limit, int offset, QString &error);
 
     // total row count matching the same filters (for pagination)
-    static qint64 count(const QString &level,
-                        const QString &from,
-                        const QString &to,
-                        QString &error);
+    static qint64 count(const Query &query, QString &error);
 
     static bool clearAll(QString &error);
 

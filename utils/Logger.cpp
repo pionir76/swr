@@ -230,12 +230,32 @@ static QSqlDatabase openFetchConnection(const QString &dbPath, QString &error)
     return db;
 }
 
-QList<LogEntry> Logger::fetch(int limit,
-                               int offset,
-                               const QString &level,
-                               const QString &from,
-                               const QString &to,
-                               QString &error)
+// WHERE clause and its bindings for a Query
+static QString whereClause(const Logger::Query &query)
+{
+    QString sql = QStringLiteral(" WHERE 1=1");
+    if (!query.levels.isEmpty()) {
+        QStringList marks;
+        for (int i = 0; i < query.levels.size(); ++i)
+            marks << QStringLiteral(":level%1").arg(i);
+        sql += QStringLiteral(" AND level IN (%1)").arg(marks.join(QLatin1Char(',')));
+    }
+    if (!query.from.isEmpty())  sql += QStringLiteral(" AND timestamp >= :from");
+    if (!query.to.isEmpty())    sql += QStringLiteral(" AND timestamp <= :to");
+    if (query.afterId >= 0)     sql += QStringLiteral(" AND id > :afterId");
+    return sql;
+}
+
+static void bindQuery(QSqlQuery &q, const Logger::Query &query)
+{
+    for (int i = 0; i < query.levels.size(); ++i)
+        q.bindValue(QStringLiteral(":level%1").arg(i), logLevelToString(query.levels.at(i)));
+    if (!query.from.isEmpty())  q.bindValue(QStringLiteral(":from"), timestampBound(query.from, false));
+    if (!query.to.isEmpty())    q.bindValue(QStringLiteral(":to"),   timestampBound(query.to, true));
+    if (query.afterId >= 0)     q.bindValue(QStringLiteral(":afterId"), query.afterId);
+}
+
+QList<LogEntry> Logger::fetch(const Query &query, int limit, int offset, QString &error)
 {
     if (!s_instance) {
         error = QStringLiteral("Logger is not initialized.");
@@ -245,17 +265,11 @@ QList<LogEntry> Logger::fetch(int limit,
     QSqlDatabase db = openFetchConnection(s_instance->m_dbPath, error);
     if (!db.isValid()) return {};
 
-    QString sql = QStringLiteral("SELECT id, timestamp, level, message FROM logs WHERE 1=1");
-    if (!level.isEmpty()) sql += QStringLiteral(" AND level = :level");
-    if (!from.isEmpty())  sql += QStringLiteral(" AND timestamp >= :from");
-    if (!to.isEmpty())    sql += QStringLiteral(" AND timestamp <= :to");
-    sql += QStringLiteral(" ORDER BY id DESC LIMIT :limit OFFSET :offset");
-
     QSqlQuery q(db);
-    q.prepare(sql);
-    if (!level.isEmpty()) q.bindValue(QStringLiteral(":level"), logLevelToString(logLevelFromString(level)));
-    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  timestampBound(from, false));
-    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    timestampBound(to, true));
+    q.prepare(QStringLiteral("SELECT id, timestamp, level, message FROM logs")
+              + whereClause(query)
+              + QStringLiteral(" ORDER BY id DESC LIMIT :limit OFFSET :offset"));
+    bindQuery(q, query);
     q.bindValue(QStringLiteral(":limit"),  qMax(1, limit));
     q.bindValue(QStringLiteral(":offset"), qMax(0, offset));
 
@@ -281,10 +295,7 @@ QList<LogEntry> Logger::fetch(int limit,
     return result;
 }
 
-qint64 Logger::count(const QString &level,
-                     const QString &from,
-                     const QString &to,
-                     QString &error)
+qint64 Logger::count(const Query &query, QString &error)
 {
     if (!s_instance) {
         error = QStringLiteral("Logger is not initialized.");
@@ -294,16 +305,9 @@ qint64 Logger::count(const QString &level,
     QSqlDatabase db = openFetchConnection(s_instance->m_dbPath, error);
     if (!db.isValid()) return 0;
 
-    QString sql = QStringLiteral("SELECT COUNT(*) FROM logs WHERE 1=1");
-    if (!level.isEmpty()) sql += QStringLiteral(" AND level = :level");
-    if (!from.isEmpty())  sql += QStringLiteral(" AND timestamp >= :from");
-    if (!to.isEmpty())    sql += QStringLiteral(" AND timestamp <= :to");
-
     QSqlQuery q(db);
-    q.prepare(sql);
-    if (!level.isEmpty()) q.bindValue(QStringLiteral(":level"), logLevelToString(logLevelFromString(level)));
-    if (!from.isEmpty())  q.bindValue(QStringLiteral(":from"),  timestampBound(from, false));
-    if (!to.isEmpty())    q.bindValue(QStringLiteral(":to"),    timestampBound(to, true));
+    q.prepare(QStringLiteral("SELECT COUNT(*) FROM logs") + whereClause(query));
+    bindQuery(q, query);
 
     if (!q.exec() || !q.next()) {
         error = q.lastError().text();

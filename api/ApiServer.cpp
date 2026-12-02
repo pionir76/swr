@@ -680,14 +680,10 @@ QHttpServerResponse ApiServer::handleGetDashboard(const QHttpServerRequest &requ
 
     // ── 2. Alerts — WARN + ERROR logs, newest first ─────────────────────────
     QString alertErr;
-    QList<Util::LogEntry> alertEntries =
-        Util::Logger::fetch(kDashAlertLimit, 0, QStringLiteral("WARN"),  {}, {}, alertErr);
-    alertEntries +=
-        Util::Logger::fetch(kDashAlertLimit, 0, QStringLiteral("ERROR"), {}, {}, alertErr);
-    std::sort(alertEntries.begin(), alertEntries.end(),
-              [](const Util::LogEntry &a, const Util::LogEntry &b) { return a.id > b.id; });
-    if (alertEntries.size() > kDashAlertLimit)
-        alertEntries.resize(kDashAlertLimit);
+    Util::Logger::Query alertQuery;
+    alertQuery.levels = { Util::LogLevel::Warn, Util::LogLevel::Error };
+    const QList<Util::LogEntry> alertEntries =
+        Util::Logger::fetch(alertQuery, kDashAlertLimit, 0, alertErr);
 
     QJsonArray alertArr;
     for (const Util::LogEntry &e : alertEntries) {
@@ -739,7 +735,8 @@ QHttpServerResponse ApiServer::handleGetDashboard(const QHttpServerRequest &requ
     // ── 4. System logs — INFO only, newest first ────────────────────────────
     QString logErr;
     const QList<Util::LogEntry> logEntries =
-        Util::Logger::fetch(kDashLogLimit, 0, QStringLiteral("INFO"), {}, {}, logErr);
+        Util::Logger::fetch(Util::Logger::Query{ { Util::LogLevel::Info }, {}, {}, -1 },
+                            kDashLogLimit, 0, logErr);
 
     QJsonArray logArr;
     for (const Util::LogEntry &e : logEntries) {
@@ -1607,7 +1604,8 @@ QHttpServerResponse ApiServer::handleGetRealtime(const QHttpServerRequest &reque
 // ---------------------------------------------------------------------------
 // GET /api/logs?limit=20&offset=0  → 1페이지 (0~19)
 // GET /api/logs?limit=20&offset=20 → 2페이지 (20~39)
-// GET /api/logs?level=WARN         → 레벨 필터
+// GET /api/logs?level=WARN         → 레벨 필터 (쉼표로 여러 개: level=WARN,ERROR)
+// GET /api/logs?afterId=1234       → 그 id보다 새 것만 (하단 바 경보 띠의 이어 받기)
 // GET /api/logs?from=2026-06-01&to=2026-06-30 → 기간 필터
 // 파라미터 없으면 → "level": "ALL", "limit": 1000, "offset": 0
 
@@ -1634,13 +1632,43 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
             offset = requested;
     }
 
-    const QString level = query.queryItemValue(QStringLiteral("level")).toUpper();
-    const QString from  = query.queryItemValue(QStringLiteral("from"));
-    const QString to    = query.queryItemValue(QStringLiteral("to"));
+    //-----------------------------------------------------------//
+    // level: one or more of INFO, WARN, ERROR separated by commas;
+    // empty or ALL = every level. Anything else is refused rather than
+    // read as INFO.
+    //-----------------------------------------------------------//
+    Util::Logger::Query logQuery;
+    QStringList levelNames;
+    const QString levelParam = query.queryItemValue(QStringLiteral("level")).toUpper();
+    if (!levelParam.isEmpty() && levelParam != QLatin1String("ALL")) {
+        for (const QString &part : levelParam.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+            const QString name = part.trimmed();
+            if (name != QLatin1String("INFO") && name != QLatin1String("WARN")
+                && name != QLatin1String("ERROR"))
+                return jsonError(QStringLiteral("Invalid level: %1 (use INFO, WARN, ERROR)").arg(name),
+                                 QHttpServerResponse::StatusCode::BadRequest);
+            const Util::LogLevel lv = Util::logLevelFromString(name);
+            if (!logQuery.levels.contains(lv)) {
+                logQuery.levels.append(lv);
+                levelNames.append(name);
+            }
+        }
+    }
+
+    if (query.hasQueryItem(QStringLiteral("afterId"))) {
+        bool ok = false;
+        const qint64 afterId = query.queryItemValue(QStringLiteral("afterId")).toLongLong(&ok);
+        if (!ok || afterId < 0)
+            return jsonError(QStringLiteral("afterId must be a non-negative integer"),
+                             QHttpServerResponse::StatusCode::BadRequest);
+        logQuery.afterId = afterId;
+    }
+
+    logQuery.from = query.queryItemValue(QStringLiteral("from"));
+    logQuery.to   = query.queryItemValue(QStringLiteral("to"));
 
     QString error;
-    const QList<Util::LogEntry> entries =
-        Util::Logger::fetch(limit, offset, level, from, to, error);
+    const QList<Util::LogEntry> entries = Util::Logger::fetch(logQuery, limit, offset, error);
 
     if (!error.isEmpty()) {
         QJsonObject body;
@@ -1649,7 +1677,7 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
     }
 
     QString countErr;
-    const qint64 total = Util::Logger::count(level, from, to, countErr);
+    const qint64 total = Util::Logger::count(logQuery, countErr);
 
     QJsonArray arr;
     for (const Util::LogEntry &entry : entries) {
@@ -1667,9 +1695,11 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
     resp["total"]  = total;
     resp["limit"]  = limit;
     resp["offset"] = offset;
-    resp["level"]  = level.isEmpty() ? QStringLiteral("ALL") : level;
-    resp["from"]   = from;
-    resp["to"]     = to;
+    resp["level"]  = levelNames.isEmpty() ? QStringLiteral("ALL") : levelNames.join(QLatin1Char(','));
+    resp["from"]   = logQuery.from;
+    resp["to"]     = logQuery.to;
+    if (logQuery.afterId >= 0)
+        resp["afterId"] = logQuery.afterId;
 
     return QHttpServerResponse(resp);
 }
@@ -2578,7 +2608,7 @@ QHttpServerResponse ApiServer::handleGetSystemInfo(const QHttpServerRequest &req
     const QList<Model::UserInfo> users = m_db->loadUsers(usrErr);
 
     QString logErr;
-    const qint64 logTotal = Util::Logger::count({}, {}, {}, logErr);
+    const qint64 logTotal = Util::Logger::count(Util::Logger::Query{}, logErr);
 
     QJsonObject summary;
     summary[QLatin1String("deviceCount")]   = devices.size();
