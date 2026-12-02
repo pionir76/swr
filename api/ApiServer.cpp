@@ -13,6 +13,7 @@
 #include "../utils/BuildInfo.h"
 #include "../utils/SystemMonitor.h"
 #include "../utils/NetworkPorts.h"
+#include "../utils/NetworkSettings.h"
 #include "../TrendHandler/TrendFileRecorder.h"
 #include "../TrendHandler/TrendFileReader.h"
 #include "../hmi/HmiExpr.h"
@@ -205,6 +206,8 @@ void ApiServer::setupRoutes()
                    [this](const QHttpServerRequest &req) { return handlePostRestart(req); });
     m_server.route("/api/system/network", QHttpServerRequest::Method::Get,
                    [this](const QHttpServerRequest &req) { return handleGetSystemNetwork(req); });
+    m_server.route("/api/system/network", QHttpServerRequest::Method::Put,
+                   [this](const QHttpServerRequest &req) { return handlePutSystemNetwork(req); });
     m_server.route("/api/system/info", QHttpServerRequest::Method::Get,
                    [this](const QHttpServerRequest &req) { return handleGetSystemInfo(req); });
 
@@ -2450,12 +2453,12 @@ QHttpServerResponse ApiServer::handlePutConfigNetwork(const QHttpServerRequest &
 {
     if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
-    // The OS image fixes the port addresses (meta-swr swr-network-config).
     // This endpoint only ever saved to config.json, which nothing applied.
+    // Port addresses are set with PUT /api/system/network.
     QJsonObject err;
     err[QLatin1String("error")] =
-        QStringLiteral("Network settings are fixed by the OS image and cannot be changed. "
-                       "Use GET /api/system/network to read them.");
+        QStringLiteral("This endpoint was removed. "
+                       "Use GET and PUT /api/system/network for the port addresses.");
     return QHttpServerResponse(err, QHttpServerResponse::StatusCode::Gone);
 }
 
@@ -3002,13 +3005,21 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
     }
 
     //-----------------------------------------------------------------------//
-    // 4. Sessions: every other session belonged to a deleted user or to
+    // 4. Port addresses: the overrides set from the web are deleted, so the
+    //    image addresses apply after the reboot.
+    //-----------------------------------------------------------------------//
+    QString netErr;
+    if (!Util::resetNetworkSettings(netErr))
+        Util::Logger::warning(QStringLiteral("Factory reset: %1").arg(netErr));
+
+    //-----------------------------------------------------------------------//
+    // 5. Sessions: every other session belonged to a deleted user or to
     //    admin under the old password.
     //-----------------------------------------------------------------------//
     endedSessions = removeOtherSessions(keepToken);
 
     //-----------------------------------------------------------------------//
-    // 5. Logs, so nothing above survives the reset.
+    // 6. Logs, so nothing above survives the reset.
     //-----------------------------------------------------------------------//
     QString logErr;
     Util::Logger::clearAll(logErr);
@@ -3018,9 +3029,9 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
                            .arg(requestedBy).arg(trendFiles).arg(endedSessions));
 
     //-----------------------------------------------------------------------//
-    // 6. Time zone and NTP back to the image defaults, then reboot.
+    // 7. Time zone and NTP back to the image defaults, then reboot.
     //-----------------------------------------------------------------------//
-    scheduleFactoryReboot();
+    scheduleReboot(true);
     return true;
 }
 
@@ -3029,22 +3040,25 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
 // does not block the event loop: timedatectl set-ntp takes ~9 s here.
 // The time zone is the image default (meta-swr DEFAULT_TIMEZONE).
 // The time commands get at most 30 s; the reboot follows in any case.
+// The 2 s delay lets the API response reach the browser first.
 // systemd stops swr with SIGTERM on the way down (orderly shutdown).
 //---------------------------------------------------------------------------//
-void ApiServer::scheduleFactoryReboot()
+void ApiServer::scheduleReboot(bool restoreTime)
 {
-    static const char kScript[] =
+    static const char kRestoreTime[] =
         "sleep 2; "
         "( timedatectl set-timezone Asia/Seoul; timedatectl set-ntp true ) & p=$!; "
         "i=0; while kill -0 $p 2>/dev/null && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done; "
         "systemctl reboot";
+    static const char kRebootOnly[] = "sleep 2; systemctl reboot";
 
     const bool started = QProcess::startDetached(
         QStringLiteral("systemd-run"),
-        { QStringLiteral("--unit=swr-factory-reboot"), QStringLiteral("--collect"),
-          QStringLiteral("/bin/sh"), QStringLiteral("-c"), QString::fromLatin1(kScript) });
+        { QStringLiteral("--unit=swr-reboot"), QStringLiteral("--collect"),
+          QStringLiteral("/bin/sh"), QStringLiteral("-c"),
+          QString::fromLatin1(restoreTime ? kRestoreTime : kRebootOnly) });
     if (!started) {
-        Util::Logger::error(QStringLiteral("Factory reset: cannot schedule the time settings; rebooting now"));
+        Util::Logger::error(QStringLiteral("Cannot schedule the reboot job; rebooting now"));
         QProcess::startDetached(QStringLiteral("systemctl"), { QStringLiteral("reboot") });
     }
 }
@@ -3073,8 +3087,169 @@ QHttpServerResponse ApiServer::handleGetSystemNetwork(const QHttpServerRequest &
         ports.append(obj);
     }
 
+    // Saved settings (what the port gets at boot) and the request's port.
+    // The browser's address comes in the Host header (lighttpd passes it on).
+    QString host = QString::fromLatin1(request.value("Host")).trimmed();
+    if (!host.startsWith(QLatin1Char('['))) {            // IPv6 literals never match
+        const int colon = host.indexOf(QLatin1Char(':'));
+        if (colon >= 0)
+            host.truncate(colon);
+    }
+
+    QString requestPort;
+    const QList<Util::NetworkSettings> settings = Util::readNetworkSettings();
+    for (int i = 0; i < ports.size(); ++i) {
+        QJsonObject obj = ports.at(i).toObject();
+        for (const Util::NetworkSettings &s : settings) {
+            if (s.role != obj.value(QLatin1String("role")).toString())
+                continue;
+            QJsonObject configured;
+            configured[QLatin1String("ipAddress")]    = s.ipAddress;
+            configured[QLatin1String("prefixLength")] = s.prefixLength;
+            configured[QLatin1String("gateway")]      = s.gateway;
+            configured[QLatin1String("dns")]          = QJsonArray::fromStringList(s.dns);
+            obj[QLatin1String("configured")] = configured;
+            obj[QLatin1String("isDefault")]  = s.isDefault;
+        }
+        if (requestPort.isEmpty() && !host.isEmpty()
+            && host == obj.value(QLatin1String("ipAddress")).toString())
+            requestPort = obj.value(QLatin1String("role")).toString();
+        ports[i] = obj;
+    }
+
     QJsonObject resp;
-    resp[QLatin1String("ports")] = ports;
+    resp[QLatin1String("ports")]       = ports;
+    resp[QLatin1String("requestPort")] = requestPort.isEmpty() ? QJsonValue() : QJsonValue(requestPort);
+    return QHttpServerResponse(resp);
+}
+
+//---------------------------------------------------------------------------//
+// PUT /api/system/network — static IPv4 settings of one or both ports.
+// A port sent replaces all its settings; a port not sent keeps its own and
+// is still checked against the one sent (subnet overlap, one gateway).
+// Saved to the networkd override files, applied by a reboot.
+//---------------------------------------------------------------------------//
+QHttpServerResponse ApiServer::handlePutSystemNetwork(const QHttpServerRequest &request)
+{
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+
+    const auto badRequest = [](const QString &msg) {
+        return jsonError(msg, QHttpServerResponse::StatusCode::BadRequest);
+    };
+
+    const QJsonDocument doc = QJsonDocument::fromJson(request.body());
+    if (!doc.isObject())
+        return badRequest(QStringLiteral("Invalid JSON body"));
+    const QJsonValue portsValue = doc.object().value(QLatin1String("ports"));
+    if (!portsValue.isArray() || portsValue.toArray().isEmpty())
+        return badRequest(QStringLiteral("ports must be a non-empty array"));
+
+    const QList<Util::NetworkSettings> current = Util::readNetworkSettings();
+    QList<Util::NetworkSettings> merged = current;
+    QStringList sentRoles;
+
+    for (const QJsonValue &v : portsValue.toArray()) {
+        if (!v.isObject())
+            return badRequest(QStringLiteral("Each port must be an object"));
+        const QJsonObject o = v.toObject();
+
+        const QString role = o.value(QLatin1String("role")).toString();
+        auto it = std::find_if(merged.begin(), merged.end(),
+                               [&role](const Util::NetworkSettings &s) { return s.role == role; });
+        if (it == merged.end())
+            return badRequest(QStringLiteral("role must be \"field\" or \"service\""));
+        if (sentRoles.contains(role))
+            return badRequest(QStringLiteral("The %1 port is listed twice").arg(role));
+        sentRoles.append(role);
+
+        const QJsonValue ip     = o.value(QLatin1String("ipAddress"));
+        const QJsonValue prefix = o.value(QLatin1String("prefixLength"));
+        const QJsonValue gw     = o.value(QLatin1String("gateway"));
+        const QJsonValue dns    = o.value(QLatin1String("dns"));
+
+        if (!ip.isString())
+            return badRequest(QStringLiteral("Invalid IP address for the %1 port").arg(role));
+        if (!prefix.isDouble() || prefix.toDouble() != std::floor(prefix.toDouble()))
+            return badRequest(QStringLiteral("Prefix length for the %1 port must be 8 to 30").arg(role));
+        if (!gw.isUndefined() && !gw.isNull() && !gw.isString())
+            return badRequest(QStringLiteral("Invalid gateway for the %1 port").arg(role));
+        if (!dns.isUndefined() && !dns.isNull() && !dns.isArray())
+            return badRequest(QStringLiteral("dns for the %1 port must be an array").arg(role));
+
+        Util::NetworkSettings s;
+        s.role         = role;
+        s.ipAddress    = ip.toString().trimmed();
+        s.prefixLength = prefix.toInt();
+        s.gateway      = gw.toString().trimmed();
+        for (const QJsonValue &d : dns.toArray()) {
+            if (!d.isString())
+                return badRequest(QStringLiteral("Invalid DNS server for the %1 port").arg(role));
+            if (!d.toString().trimmed().isEmpty())
+                s.dns.append(d.toString().trimmed());
+        }
+        s.isDefault = false;
+        *it = s;
+    }
+
+    const QString invalid = Util::validateNetworkSettings(merged);
+    if (!invalid.isEmpty())
+        return badRequest(invalid);
+
+    //-----------------------------------------------------------------------//
+    // Nothing changed: no reboot.
+    //-----------------------------------------------------------------------//
+    QStringList changed;
+    for (int i = 0; i < merged.size(); ++i)
+        if (!merged.at(i).sameAddressing(current.at(i)))
+            changed.append(merged.at(i).role);
+
+    if (changed.isEmpty()) {
+        QJsonObject resp;
+        resp[QLatin1String("ok")]              = true;
+        resp[QLatin1String("changed")]         = false;
+        resp[QLatin1String("rebooting")]       = false;
+        resp[QLatin1String("restartRequired")] = false;
+        return QHttpServerResponse(resp);
+    }
+
+    //-----------------------------------------------------------------------//
+    // Save the changed ports; if the second save fails, the first is put back.
+    //-----------------------------------------------------------------------//
+    QList<Util::NetworkSettings> saved;
+    for (const Util::NetworkSettings &s : merged) {
+        if (!changed.contains(s.role))
+            continue;
+        QString error;
+        if (!Util::saveNetworkSettings(s, error)) {
+            for (const Util::NetworkSettings &done : saved) {
+                for (const Util::NetworkSettings &old : current) {
+                    QString undoErr;
+                    if (old.role == done.role && !Util::saveNetworkSettings(old, undoErr))
+                        Util::Logger::error(QStringLiteral("Network settings not restored: %1").arg(undoErr));
+                }
+            }
+            Util::Logger::error(QStringLiteral("Network settings not saved: %1").arg(error));
+            return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
+        }
+        saved.append(s);
+    }
+
+    const QString caller = sessionUsername(request);
+    for (const Util::NetworkSettings &s : saved) {
+        Util::Logger::info(QStringLiteral("Network settings of the %1 port changed by %2: %3/%4, gateway %5, DNS %6")
+                               .arg(s.role, caller, s.ipAddress).arg(s.prefixLength)
+                               .arg(s.gateway.isEmpty() ? QStringLiteral("-") : s.gateway,
+                                    s.dns.isEmpty() ? QStringLiteral("-") : s.dns.join(QLatin1Char(' '))));
+    }
+    Util::Logger::info(QStringLiteral("Rebooting to apply the network settings"));
+
+    scheduleReboot(false);
+
+    QJsonObject resp;
+    resp[QLatin1String("ok")]              = true;
+    resp[QLatin1String("changed")]         = true;
+    resp[QLatin1String("rebooting")]       = true;
+    resp[QLatin1String("restartRequired")] = false;
     return QHttpServerResponse(resp);
 }
 

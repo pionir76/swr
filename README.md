@@ -34,7 +34,7 @@
 | 메모리 | 512 MB DRAM |
 | 저장 장치 | eMMC (루트 파티션 하나에 DB·로그·트렌드 파일이 함께 있음) |
 | 통신 포트 | RS-485 × 1, Ethernet × 2 |
-| IP 주소 | 필드 포트(위쪽 RJ45, eth1) `192.168.0.150/24`, 서비스 포트(아래쪽 RJ45, eth0) `192.168.1.150/24`. OS 이미지가 고정하며 앱에서 바꿀 수 없습니다. |
+| IP 주소 | 기본값: 필드 포트(위쪽 RJ45, eth1) `192.168.0.150/24`, 서비스 포트(아래쪽 RJ45, eth0) `192.168.1.150/24`. 관리자가 웹에서 바꿀 수 있고, 바꾸면 재부팅합니다(`docs/spec/spec.md` §15). |
 
 ---
 
@@ -75,9 +75,10 @@
 - **유지보수**
   - 백업 ZIP: 설정(트렌드 포함), 장비, 레지스터, 사용자, HMI
   - 복원: 항목을 골라서 하고, 미리 검증합니다.
-  - 공장 초기화: DB·설정·트렌드 파일·로그·시간대/NTP를 출고 상태로 되돌린 뒤 재부팅(`docs/spec/spec.md` §14)
+  - 공장 초기화: DB·설정·트렌드 파일·로그·포트 주소·시간대/NTP를 출고 상태로 되돌린 뒤 재부팅(`docs/spec/spec.md` §14)
 - **시스템**
   - 시각, NTP, 시간대 설정(작업 스레드에서 실행)
+  - 이더넷 포트 주소 설정: systemd-networkd 덮어쓰기 파일에 저장하고 재부팅해 적용(`utils/NetworkSettings`)
   - 리소스·포트 상태
   - 시스템 로그: SQLite, 최근 `SR_MAX_LOG_LINES`건
 - **전면 램프·리셋 스위치** (`utils/FrontPanel`, 사양은 `docs/spec/spec.md` §13·§14)
@@ -149,7 +150,7 @@ swr/
 ├── maintenance/                # 백업·복원
 ├── modbus_server/              # Modbus TCP 서버
 ├── TrendHandler/               # .tnd 파일 쓰기·녹화·읽기
-├── utils/                      # Logger, SystemMonitor, NetworkPorts, PasswordHash, BuildInfo, FrontPanel
+├── utils/                      # Logger, SystemMonitor, NetworkPorts, NetworkSettings, PasswordHash, BuildInfo, FrontPanel
 ├── cmake/buildinfo.cmake       # 빌드 정보 생성
 ├── scripts/redeploy.sh         # 개발용: 빌드 + 장치 배포 + 재시작
 ├── test/hmi_expr/              # PC용 HMI 식 시험
@@ -168,6 +169,7 @@ swr/
 | `/var/lib/swr/smartroute_log.db` | 시스템 로그 |
 | `/var/lib/swr/trend_recording` | 있으면 재시작 뒤 트렌드 녹화를 이어 갑니다. |
 | `/trend_data/*.tnd` | 트렌드 파일 (이름 `yyMMdd_HHmmss.tnd`) |
+| `/etc/systemd/network/05-swr-*.network` | 웹에서 바꾼 포트 주소. 없으면 이미지 기본값(`10-`, `20-` 파일)을 씁니다. 공장 초기화 때 지웁니다. |
 | `/var/www/html/` | 웹 UI (lighttpd) |
 | `/tmp/swr_restore/` | 복원 검증과 적용 사이의 임시 파일 |
 

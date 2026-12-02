@@ -56,7 +56,9 @@ private:
     // Ends every session of username except exceptToken; returns how many were ended.
     int removeUserSessions(const QString &username, const QString &exceptToken = QString());
     int removeOtherSessions(const QString &exceptToken);   // all sessions but this one
-    static void scheduleFactoryReboot();
+    // Reboots a few seconds later from outside swr.service. restoreTime:
+    // time zone and NTP back to the image defaults first (factory reset).
+    static void scheduleReboot(bool restoreTime);
     void setSessionTimeout(int minutes);
     static QString bearerToken(const QHttpServerRequest &request);
 
@@ -127,6 +129,7 @@ private:
 
     // System Resources
     QHttpServerResponse handleGetSystemNetwork(const QHttpServerRequest &request);
+    QHttpServerResponse handlePutSystemNetwork(const QHttpServerRequest &request);
     QHttpServerResponse handleGetSystemResources(const QHttpServerRequest &request);
 
     // System Time

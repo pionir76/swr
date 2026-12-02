@@ -103,6 +103,7 @@ add_executable(swr
   config/AppConfig.h config/AppConfig.cpp
   config/SystemConfig.h config/SystemConfig.cpp
   utils/NetworkPorts.h utils/NetworkPorts.cpp
+  utils/NetworkSettings.h utils/NetworkSettings.cpp
   utils/PasswordHash.h utils/PasswordHash.cpp
   utils/BuildInfo.h utils/BuildInfo.cpp
   utils/FrontPanel.h utils/FrontPanel.cpp

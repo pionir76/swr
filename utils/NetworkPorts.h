@@ -12,10 +12,11 @@ namespace Util {
 //   field port   = upper RJ45 = FEC1 (2188000.ethernet), 192.168.0.150/24
 //   service port = lower RJ45 = FEC2 (20b4000.ethernet), 192.168.1.150/24
 //
-// The OS image (meta-swr swr-network-config) fixes the addresses by port
-// position. Linux names follow probe order and are the reverse of the
+// The OS image (meta-swr swr-network-config) sets the default addresses by
+// port position; the web can override them (NetworkSettings, applied at the
+// next boot). Linux names follow probe order and are the reverse of the
 // physical order (field = eth1, service = eth0), so ports are found by
-// their platform device, never by name. The app only reports them.
+// their platform device, never by name. This reads the live state.
 //---------------------------------------------------------------------------//
 struct NetworkPort {
     QString     role;               // "field" | "service"
