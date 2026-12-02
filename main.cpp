@@ -3,7 +3,6 @@
 #include <QSaveFile>
 #include <QProcess>
 #include <QSocketNotifier>
-#include <QTimer>
 
 #include <csignal>
 #include <sys/socket.h>
@@ -258,8 +257,11 @@ int main(int argc, char *argv[])
     DCPoll::PollingManager pollingManager(registerTable, deviceList);
 
     QString pollError;
-    if(!pollingManager.start(pollError)){
-        Util::Logger::error(QStringLiteral("Failed to start polling: %1").arg(pollError));
+    if (!pollingManager.start(pollError)) {
+        if (pollError == DCPoll::PollingManager::noEnabledDevicesError())
+            Util::Logger::info(QStringLiteral("Polling not started: no enabled devices"));
+        else
+            Util::Logger::error(QStringLiteral("Failed to start polling: %1").arg(pollError));
     }
 
     //-----------------------------------------------------------------//
@@ -316,8 +318,8 @@ int main(int argc, char *argv[])
     QObject::connect(&modbusTcpServer, &ModbusServer::ModbusTcpServer::requestServed,
                      &frontPanel, &Util::FrontPanel::onActivity);
 
-    // Holding the reset switch does what the web factory reset does,
-    // then restarts the application (systemd starts it again).
+    // Holding the reset switch runs the same factory reset as the web,
+    // which ends with the device rebooting.
     QObject::connect(&frontPanel, &Util::FrontPanel::resetHeld, &app, [&]() {
         Util::Logger::warning(QStringLiteral("Reset switch held %1 s: factory reset")
                                   .arg(Util::FrontPanel::kResetHoldMs / 1000));
@@ -331,10 +333,7 @@ int main(int argc, char *argv[])
             QString pollError;
             if (!pollingManager.start(pollError))
                 Util::Logger::error(QStringLiteral("Failed to restart polling: %1").arg(pollError));
-            return;
         }
-        // Let the lamps finish the reset blink, then restart.
-        QTimer::singleShot(1500, &app, []() { QCoreApplication::exit(0); });
     });
     frontPanel.start();
 

@@ -37,6 +37,7 @@
 #include <QThreadPool>
 #include <QTcpServer>
 #include <QTimer>
+#include <QDir>
 #include <QFile>
 #include <QSaveFile>
 #include <sys/statvfs.h>
@@ -325,6 +326,18 @@ void ApiServer::setupRoutes()
 // ---------------------------------------------------------------------------
 // Helper
 // ---------------------------------------------------------------------------
+//---------------------------------------------------------------------------//
+// A query parameter as a browser sends it (URLSearchParams / form encoding):
+// '+' is a space and every %xx is decoded, including delimiters such as
+// %2C (,) and %3A (:), which QUrlQuery leaves encoded by default.
+//---------------------------------------------------------------------------//
+static QString queryValue(const QUrlQuery &query, const QString &key)
+{
+    QByteArray raw = query.queryItemValue(key, QUrl::FullyEncoded).toLatin1();
+    raw.replace('+', ' ');
+    return QUrl::fromPercentEncoding(raw);
+}
+
 // Every error response carries a body: { "error": "<reason>" }.
 static QHttpServerResponse jsonError(const QString &message, QHttpServerResponse::StatusCode status)
 {
@@ -1438,7 +1451,7 @@ QHttpServerResponse ApiServer::handleCheckUnifiedId(const QHttpServerRequest &re
 
     const QUrlQuery query(request.query());
     bool ok = false;
-    const int unifiedId = query.queryItemValue(QStringLiteral("id")).toInt(&ok);
+    const int unifiedId = queryValue(query, QStringLiteral("id")).toInt(&ok);
 
     if (!ok || unifiedId < 0) {
         QJsonObject err;
@@ -1619,7 +1632,7 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
     int limit = qMin(Util::Logger::maxLogRows(), 1000);
     if (query.hasQueryItem(QStringLiteral("limit"))) {
         bool ok = false;
-        const int requested = query.queryItemValue(QStringLiteral("limit")).toInt(&ok);
+        const int requested = queryValue(query, QStringLiteral("limit")).toInt(&ok);
         if (ok && requested > 0)
             limit = requested;
     }
@@ -1627,7 +1640,7 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
     int offset = 0;
     if (query.hasQueryItem(QStringLiteral("offset"))) {
         bool ok = false;
-        const int requested = query.queryItemValue(QStringLiteral("offset")).toInt(&ok);
+        const int requested = queryValue(query, QStringLiteral("offset")).toInt(&ok);
         if (ok && requested >= 0)
             offset = requested;
     }
@@ -1639,7 +1652,7 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
     //-----------------------------------------------------------//
     Util::Logger::Query logQuery;
     QStringList levelNames;
-    const QString levelParam = query.queryItemValue(QStringLiteral("level")).toUpper();
+    const QString levelParam = queryValue(query, QStringLiteral("level")).toUpper();
     if (!levelParam.isEmpty() && levelParam != QLatin1String("ALL")) {
         for (const QString &part : levelParam.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
             const QString name = part.trimmed();
@@ -1657,15 +1670,15 @@ QHttpServerResponse ApiServer::handleGetLogs(const QHttpServerRequest &request)
 
     if (query.hasQueryItem(QStringLiteral("afterId"))) {
         bool ok = false;
-        const qint64 afterId = query.queryItemValue(QStringLiteral("afterId")).toLongLong(&ok);
+        const qint64 afterId = queryValue(query, QStringLiteral("afterId")).toLongLong(&ok);
         if (!ok || afterId < 0)
             return jsonError(QStringLiteral("afterId must be a non-negative integer"),
                              QHttpServerResponse::StatusCode::BadRequest);
         logQuery.afterId = afterId;
     }
 
-    logQuery.from = query.queryItemValue(QStringLiteral("from"));
-    logQuery.to   = query.queryItemValue(QStringLiteral("to"));
+    logQuery.from = queryValue(query, QStringLiteral("from"));
+    logQuery.to   = queryValue(query, QStringLiteral("to"));
 
     QString error;
     const QList<Util::LogEntry> entries = Util::Logger::fetch(logQuery, limit, offset, error);
@@ -2161,12 +2174,12 @@ QHttpServerResponse ApiServer::handleGetLoginHistory(const QHttpServerRequest &r
     int limit = 100;
     if (query.hasQueryItem(QStringLiteral("limit"))) {
         bool ok = false;
-        const int requested = query.queryItemValue(QStringLiteral("limit")).toInt(&ok);
+        const int requested = queryValue(query, QStringLiteral("limit")).toInt(&ok);
         if (ok && requested > 0)
             limit = requested;
     }
 
-    const QString username = query.queryItemValue(QStringLiteral("username"));
+    const QString username = queryValue(query, QStringLiteral("username"));
 
     QString error;
     const QList<Model::LoginHistoryEntry> entries =
@@ -2202,7 +2215,7 @@ QHttpServerResponse ApiServer::handleDeleteLoginHistory(const QHttpServerRequest
     if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
 
     const QUrlQuery query(request.query());
-    const QString username = query.queryItemValue(QStringLiteral("username"));
+    const QString username = queryValue(query, QStringLiteral("username"));
 
     QString error;
     if (!m_db->deleteLoginHistory(username, error)) {
@@ -2395,6 +2408,13 @@ QHttpServerResponse ApiServer::handlePostConfigReset(const QHttpServerRequest &r
         QJsonObject err;
         err[QLatin1String("error")] = saveError;
         return QHttpServerResponse(err, QHttpServerResponse::StatusCode::InternalServerError);
+    }
+
+    // The trend channels are cleared, so recording stops (and does not
+    // resume after a restart) instead of going on with the old channels.
+    if (m_trendFileRecorder && m_trendFileRecorder->isRecording()) {
+        m_trendFileRecorder->stopByUser();
+        Util::Logger::info(QStringLiteral("Trend recording stopped: the trend channels were reset"));
     }
 
     Util::Logger::info(QStringLiteral("Config reset to factory defaults."));
@@ -2909,9 +2929,11 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
     if (!factoryReset(caller, bearerToken(request), ended, error))
         return jsonError(error, QHttpServerResponse::StatusCode::InternalServerError);
 
+    // The device reboots by itself a few seconds after this response.
     QJsonObject resp;
     resp[QLatin1String("ok")]              = true;
-    resp[QLatin1String("restartRequired")] = true;
+    resp[QLatin1String("rebooting")]       = true;
+    resp[QLatin1String("restartRequired")] = false;
     return QHttpServerResponse(resp);
 }
 
@@ -2964,11 +2986,20 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
     }
 
     //-----------------------------------------------------------------------//
-    // 3. Trend recording: the reset clears the channels, so recording
-    //    stops and does not resume after the restart. Files are kept.
+    // 3. Trend: recording stops (and does not resume after the reboot) and
+    //    every recorded .tnd file is deleted.
     //-----------------------------------------------------------------------//
     if (m_trendFileRecorder)
         m_trendFileRecorder->stopByUser();
+
+    int trendFiles = 0;
+    QDir trendDir(QStringLiteral(SR_TFILE_DIR));
+    for (const QString &name : trendDir.entryList({QStringLiteral("*.tnd")}, QDir::Files)) {
+        if (trendDir.remove(name))
+            ++trendFiles;
+        else
+            Util::Logger::warning(QStringLiteral("Factory reset: cannot delete trend file %1").arg(name));
+    }
 
     //-----------------------------------------------------------------------//
     // 4. Sessions: every other session belonged to a deleted user or to
@@ -2977,14 +3008,45 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
     endedSessions = removeOtherSessions(keepToken);
 
     //-----------------------------------------------------------------------//
-    // 5. Logs last, so nothing above survives the reset.
+    // 5. Logs, so nothing above survives the reset.
     //-----------------------------------------------------------------------//
     QString logErr;
     Util::Logger::clearAll(logErr);
 
-    Util::Logger::info(QStringLiteral("Factory reset completed by %1 (%2 other session(s) ended)")
-                           .arg(requestedBy).arg(endedSessions));
+    Util::Logger::info(QStringLiteral("Factory reset completed by %1 (%2 trend file(s) deleted, "
+                                      "%3 other session(s) ended); rebooting")
+                           .arg(requestedBy).arg(trendFiles).arg(endedSessions));
+
+    //-----------------------------------------------------------------------//
+    // 6. Time zone and NTP back to the image defaults, then reboot.
+    //-----------------------------------------------------------------------//
+    scheduleFactoryReboot();
     return true;
+}
+
+//---------------------------------------------------------------------------//
+// Runs outside swr.service (systemd-run), so it is not stopped with swr and
+// does not block the event loop: timedatectl set-ntp takes ~9 s here.
+// The time zone is the image default (meta-swr DEFAULT_TIMEZONE).
+// The time commands get at most 30 s; the reboot follows in any case.
+// systemd stops swr with SIGTERM on the way down (orderly shutdown).
+//---------------------------------------------------------------------------//
+void ApiServer::scheduleFactoryReboot()
+{
+    static const char kScript[] =
+        "sleep 2; "
+        "( timedatectl set-timezone Asia/Seoul; timedatectl set-ntp true ) & p=$!; "
+        "i=0; while kill -0 $p 2>/dev/null && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done; "
+        "systemctl reboot";
+
+    const bool started = QProcess::startDetached(
+        QStringLiteral("systemd-run"),
+        { QStringLiteral("--unit=swr-factory-reboot"), QStringLiteral("--collect"),
+          QStringLiteral("/bin/sh"), QStringLiteral("-c"), QString::fromLatin1(kScript) });
+    if (!started) {
+        Util::Logger::error(QStringLiteral("Factory reset: cannot schedule the time settings; rebooting now"));
+        QProcess::startDetached(QStringLiteral("systemctl"), { QStringLiteral("reboot") });
+    }
 }
 
 QHttpServerResponse ApiServer::handleGetSystemNetwork(const QHttpServerRequest &request)
@@ -4022,7 +4084,7 @@ QHttpServerResponse ApiServer::handleGetHmiValues(const QHttpServerRequest &requ
     if (auto err = requireAuth(request)) return std::move(*err);
 
     const QUrlQuery query(request.url().query());
-    const QString tagParam = query.queryItemValue(QLatin1String("tags"));
+    const QString tagParam = queryValue(query, QStringLiteral("tags"));
     const QStringList requested = tagParam.isEmpty()
                                   ? QStringList()
                                   : tagParam.split(QLatin1Char(','), Qt::SkipEmptyParts);
@@ -5477,7 +5539,7 @@ QHttpServerResponse ApiServer::handleGetTfileHeader(const QHttpServerRequest &re
     if (auto err = requireAuth(request)) return std::move(*err);
 
     const QUrlQuery q(request.url().query());
-    const QString filename = q.queryItemValue(QStringLiteral("file"));
+    const QString filename = queryValue(q, QStringLiteral("file"));
 
     if (filename.isEmpty() || filename.contains(QLatin1Char('/')) || filename.contains(QLatin1String(".."))) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Invalid filename");
@@ -5503,7 +5565,7 @@ QHttpServerResponse ApiServer::handleGetTfileLatest(const QHttpServerRequest &re
     if (auto err = requireAuth(request)) return std::move(*err);
 
     const QUrlQuery q(request.url().query());
-    const QString filename = q.queryItemValue(QStringLiteral("file"));
+    const QString filename = queryValue(q, QStringLiteral("file"));
 
     if (filename.isEmpty() || filename.contains(QLatin1Char('/')) || filename.contains(QLatin1String(".."))) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Invalid filename");
@@ -5529,7 +5591,7 @@ QHttpServerResponse ApiServer::handleGetTfileSample(const QHttpServerRequest &re
     if (auto err = requireAuth(request)) return std::move(*err);
 
     const QUrlQuery q(request.url().query());
-    const QString filename = q.queryItemValue(QStringLiteral("file"));
+    const QString filename = queryValue(q, QStringLiteral("file"));
 
     if (filename.isEmpty() || filename.contains(QLatin1Char('/')) || filename.contains(QLatin1String(".."))) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Invalid filename");
@@ -5537,19 +5599,19 @@ QHttpServerResponse ApiServer::handleGetTfileSample(const QHttpServerRequest &re
     }
 
     bool ok;
-    const quint32 from = q.queryItemValue(QStringLiteral("from")).toULong(&ok);
+    const quint32 from = queryValue(q, QStringLiteral("from")).toULong(&ok);
     if (!ok) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Missing or invalid 'from'");
         return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
     }
-    const quint32 to = q.queryItemValue(QStringLiteral("to")).toULong(&ok);
+    const quint32 to = queryValue(q, QStringLiteral("to")).toULong(&ok);
     if (!ok) {
         QJsonObject e; e[QLatin1String("error")] = QStringLiteral("Missing or invalid 'to'");
         return QHttpServerResponse(e, QHttpServerResponse::StatusCode::BadRequest);
     }
     quint16 step = static_cast<quint16>(
         q.hasQueryItem(QStringLiteral("step"))
-            ? qMax(1, q.queryItemValue(QStringLiteral("step")).toInt())
+            ? qMax(1, queryValue(q, QStringLiteral("step")).toInt())
             : 1);
 
     // Guard: enforce minimum step to keep response within 50,000 records (1.6 MB)

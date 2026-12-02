@@ -1,4 +1,6 @@
 #include "PollingManager.h"
+
+#include <algorithm>
 #include "../../utils/Logger.h"
 
 namespace DataCollection {
@@ -23,9 +25,22 @@ bool PollingManager::start(QString& error)
         return false;
     }
 
-    m_registerTable->clear();
-
     const QList<Model::DeviceInfo> devices = m_deviceList->getAll();
+
+    //-----------------------------------------------------------//
+    // With no enabled device there is nothing to poll: polling stays
+    // stopped, so the state, the lamps and the web show it, and the
+    // first device can be added right away (adding needs polling
+    // stopped).
+    //-----------------------------------------------------------//
+    const bool anyEnabled = std::any_of(devices.cbegin(), devices.cend(),
+                                        [](const Model::DeviceInfo &d) { return d.enabled; });
+    if (!anyEnabled) {
+        error = noEnabledDevicesError();
+        return false;
+    }
+
+    m_registerTable->clear();
 
     QList<Model::DeviceInfo> serialDevices;
     QList<Model::DeviceInfo> tcpDevices;

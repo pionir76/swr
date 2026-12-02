@@ -26,8 +26,8 @@ namespace Util {
 //   both off   polling stopped, or the application is not running
 //   activity   OK flips for 0.2 s when an upper Modbus master is served,
 //              at most every 0.5 s
-//   reset      NG and OK blink together 3 times fast (0.2 s), then the
-//              application restarts
+//   reset      NG and OK blink together 3 times fast (0.2 s), then both
+//              stay off until the device reboots (factory reset)
 //
 // Reset switch
 //   Held for kResetHoldMs → resetHeld() once per press. A press is

@@ -17,6 +17,11 @@ public:
     ~PollingManager();
 
     bool start(QString& error);
+
+
+    // The error start() gives when no device is enabled (polling stays stopped).
+
+    static QString noEnabledDevicesError() { return QStringLiteral("No enabled devices to poll"); }
     void stop();
     bool isRunning() const;
 

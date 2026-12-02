@@ -35,9 +35,12 @@ public:
     bool start(quint16 port, QString& error);
     void stop();
 
-    // Factory reset of config, database, trend recording, sessions and logs.
-    // Polling must be stopped first; a restart is needed afterwards.
-    // keepToken names the one session to keep (empty: end every session).
+    // Factory reset, the same for the web and the front-panel reset switch:
+    // config, database, trend recording and files, sessions and logs, then
+    // the OS time zone and NTP back to the image defaults and a reboot
+    // (scheduled; the device reboots a few seconds after this returns).
+    // Polling must be stopped first. keepToken names the one session to
+    // keep until the reboot (empty: end every session).
     bool factoryReset(const QString &requestedBy, const QString &keepToken,
                       int &endedSessions, QString &error);
 
@@ -53,6 +56,7 @@ private:
     // Ends every session of username except exceptToken; returns how many were ended.
     int removeUserSessions(const QString &username, const QString &exceptToken = QString());
     int removeOtherSessions(const QString &exceptToken);   // all sessions but this one
+    static void scheduleFactoryReboot();
     void setSessionTimeout(int minutes);
     static QString bearerToken(const QHttpServerRequest &request);
 
