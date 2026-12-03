@@ -15,7 +15,7 @@ struct Rs485Config {
 };
 
 struct SysSettings {
-    QString hostname  = QStringLiteral("smartroute");
+    QString hostname  = QStringLiteral("swr100");
     QString ntpServer = QStringLiteral("pool.ntp.org");
     QString language  = QStringLiteral("ko");
 };

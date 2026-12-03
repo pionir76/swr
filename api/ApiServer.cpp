@@ -5443,7 +5443,7 @@ QHttpServerResponse ApiServer::handleGetHmiExport(const QHttpServerRequest &requ
     const QDateTime now      = QDateTime::currentDateTime();
 
     QJsonObject info;
-    info[QLatin1String("product")]   = QStringLiteral("SmartRoute");
+    info[QLatin1String("product")]   = QStringLiteral("SWR100");
     info[QLatin1String("createdAt")] = now.toString(Qt::ISODate);
     info[QLatin1String("createdBy")] = caller;
     info[QLatin1String("hostname")]  = hostname;

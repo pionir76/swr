@@ -10,7 +10,7 @@ namespace Maintenance {
 // ---------------------------------------------------------------------------
 
 struct BackupManifest {
-    QString product   = QStringLiteral("SmartRoute");
+    QString product   = QStringLiteral("SWR100");
     QString createdAt;
 
     struct SourceDevice {

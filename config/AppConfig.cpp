@@ -24,7 +24,7 @@ AppConfig factoryDefaultConfig()
     cfg.rs485.parity   = QStringLiteral("none");
     cfg.rs485.stopBits = 1;
 
-    cfg.system.hostname  = QStringLiteral("smartroute");
+    cfg.system.hostname  = QStringLiteral("swr100");
     cfg.system.ntpServer = QStringLiteral("pool.ntp.org");
     cfg.system.language  = QStringLiteral("ko");
 
@@ -133,7 +133,7 @@ AppConfig loadConfig(const QString &filePath)
 
     // system
     const QJsonObject sys = root.value(QLatin1String("system")).toObject();
-    config.system.hostname  = sys.value(QLatin1String("hostname")).toString(QStringLiteral("smartroute"));
+    config.system.hostname  = sys.value(QLatin1String("hostname")).toString(QStringLiteral("swr100"));
     config.system.ntpServer = sys.value(QLatin1String("ntpServer")).toString(QStringLiteral("pool.ntp.org"));
     config.system.language  = sys.value(QLatin1String("language")).toString(QStringLiteral("ko"));
 
