@@ -4,7 +4,7 @@
 
 - **USER:** 조회만 한다(대시보드, 실시간, 레지스터 값, 트렌드, 로그, HMI 화면).
 - **MANAGER:** 장비·레지스터·폴링·HMI·트렌드 녹화를 관리하고 장비에 값을 쓴다.
-- **ADMIN:** 사용자 계정, 로그인 보안 정책, 시스템 설정(NTP·시간·시간대·이더넷 포트 주소·Modbus 서버·설정 초기화), 재시작, 백업·복원, 공장 초기화, 로그인 이력(감사 기록)을 맡는다.
+- **ADMIN:** 사용자 계정, 로그인 보안 정책, 시스템 설정(NTP·시간·시간대·이더넷 포트 주소·Modbus 서버·설정 초기화), 재시작, 백업·복원, 공장 초기화, 펌웨어 업데이트, 로그인 이력(감사 기록)을 맡는다.
 
 ## 권한 체계
 
@@ -132,6 +132,10 @@
 | PUT | `/api/system/timezone` | `handlePutSystemTimezone` |
 | PUT | `/api/system/time` | `handlePutSystemTime` |
 | PUT | `/api/system/network` | `handlePutSystemNetwork` (저장 뒤 재부팅) |
+| GET | `/api/system/firmware` | `handleGetFirmware` |
+| POST | `/api/system/firmware` | `handlePostFirmware` |
+| DELETE | `/api/system/firmware` | `handleDeleteFirmware` |
+| POST | `/api/system/firmware/apply` | `handlePostFirmwareApply` (적용 표시 뒤 재부팅) |
 
 ### 인증 불필요
 

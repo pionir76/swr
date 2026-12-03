@@ -23,6 +23,7 @@
 #include "utils/NetworkPorts.h"
 #include "modbus_server/ModbusTcpServer.h"
 #include "TrendHandler/TrendFileRecorder.h"
+#include "maintenance/FirmwareUpdate.h"
 
 // ---------------------------------------------------------------------------
 // Apply NTP Config 
@@ -168,6 +169,10 @@ int main(int argc, char *argv[])
         .arg(SR_ZCODE)
         .arg(Util::buildCommit(), Util::buildTime())
     );
+
+    // Web firmware update: report the result of an update applied while
+    // booting, and remove the package files it left behind.
+    Maintenance::Firmware::startupHousekeeping();
 
     // Port addresses come from the OS image; log what is actually up.
     for (const Util::NetworkPort &port : Util::readNetworkPorts()) {

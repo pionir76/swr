@@ -5,6 +5,7 @@
 #include "../data_collection/database/DeviceDatabase.h"
 #include "../maintenance/BackupManager.h"
 #include "../maintenance/RestoreManager.h"
+#include "../maintenance/FirmwareUpdate.h"
 #include "../data_collection/store/RegisterTable.h"
 #include "../data_collection/store/DeviceList.h"
 #include "../data_collection/polling/PollingManager.h"
@@ -208,6 +209,14 @@ void ApiServer::setupRoutes()
                    [this](const QHttpServerRequest &req) { return handleGetSystemNetwork(req); });
     m_server.route("/api/system/network", QHttpServerRequest::Method::Put,
                    [this](const QHttpServerRequest &req) { return handlePutSystemNetwork(req); });
+    m_server.route("/api/system/firmware", QHttpServerRequest::Method::Get,
+                   [this](const QHttpServerRequest &req) { return handleGetFirmware(req); });
+    m_server.route("/api/system/firmware", QHttpServerRequest::Method::Post,
+                   [this](const QHttpServerRequest &req) { return handlePostFirmware(req); });
+    m_server.route("/api/system/firmware", QHttpServerRequest::Method::Delete,
+                   [this](const QHttpServerRequest &req) { return handleDeleteFirmware(req); });
+    m_server.route("/api/system/firmware/apply", QHttpServerRequest::Method::Post,
+                   [this](const QHttpServerRequest &req) { return handlePostFirmwareApply(req); });
     m_server.route("/api/system/info", QHttpServerRequest::Method::Get,
                    [this](const QHttpServerRequest &req) { return handleGetSystemInfo(req); });
 
@@ -3039,10 +3048,12 @@ bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToke
 
     //-----------------------------------------------------------------------//
     // 3. Trend: recording stops (and does not resume after the reboot) and
-    //    every recorded .tnd file is deleted.
+    //    every recorded .tnd file is deleted. A firmware package uploaded
+    //    but not applied is deleted too.
     //-----------------------------------------------------------------------//
     if (m_trendFileRecorder)
         m_trendFileRecorder->stopByUser();
+    Maintenance::Firmware::clearStaged();
 
     int trendFiles = 0;
     QDir trendDir(QStringLiteral(SR_TFILE_DIR));
@@ -3299,6 +3310,123 @@ QHttpServerResponse ApiServer::handlePutSystemNetwork(const QHttpServerRequest &
     resp[QLatin1String("changed")]         = true;
     resp[QLatin1String("rebooting")]       = true;
     resp[QLatin1String("restartRequired")] = false;
+    return QHttpServerResponse(resp);
+}
+
+//---------------------------------------------------------------------------//
+// Firmware update (TM2KMF-STD hex way): upload → check → apply = flag + reboot.
+// The image's swr-update.service runs firmware-rst.sh while booting.
+//---------------------------------------------------------------------------//
+static QJsonArray firmwareFilesJson(const QList<Maintenance::Firmware::FileEntry> &files, qint64 &total)
+{
+    QJsonArray arr;
+    total = 0;
+    for (const auto &f : files) {
+        QJsonObject o;
+        o[QLatin1String("name")] = f.name;
+        o[QLatin1String("size")] = f.size;
+        arr.append(o);
+        total += f.size;
+    }
+    return arr;
+}
+
+QHttpServerResponse ApiServer::handleGetFirmware(const QHttpServerRequest &request)
+{
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+    namespace FW = Maintenance::Firmware;
+
+    QJsonObject resp;
+    resp[QLatin1String("updateSupported")] = FW::updateSupported();
+
+    const auto staged = FW::stagedFiles();
+    if (staged.isEmpty()) {
+        resp[QLatin1String("staged")] = QJsonValue();
+    } else {
+        qint64 total = 0;
+        QJsonObject st;
+        st[QLatin1String("files")]      = firmwareFilesJson(staged, total);
+        st[QLatin1String("totalBytes")] = total;
+        resp[QLatin1String("staged")] = st;
+    }
+    resp[QLatin1String("pending")] = FW::pending();
+
+    const FW::LastResult last = FW::lastResult();
+    if (last.valid) {
+        QJsonObject lr;
+        lr[QLatin1String("time")]   = last.time;
+        lr[QLatin1String("result")] = last.result;
+        lr[QLatin1String("detail")] = last.detail;
+        resp[QLatin1String("lastResult")] = lr;
+    } else {
+        resp[QLatin1String("lastResult")] = QJsonValue();
+    }
+    resp[QLatin1String("log")] = FW::logTail(4096);
+
+    QJsonObject build;
+    build[QLatin1String("ver")]         = SR_VERSION;
+    build[QLatin1String("rev")]         = SR_REVISION;
+    build[QLatin1String("zcode")]       = SR_ZCODE;
+    build[QLatin1String("buildCommit")] = Util::buildCommit();
+    build[QLatin1String("buildTime")]   = Util::buildTime();
+    resp[QLatin1String("build")] = build;
+    return QHttpServerResponse(resp);
+}
+
+QHttpServerResponse ApiServer::handlePostFirmware(const QHttpServerRequest &request)
+{
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+    namespace FW = Maintenance::Firmware;
+
+    QList<FW::FileEntry> files;
+    QString error;
+    int status = 400;
+    if (!FW::stagePackage(request.body(), files, error, status)) {
+        Util::Logger::warning(QStringLiteral("Firmware package rejected: %1").arg(error));
+        return jsonError(error, static_cast<QHttpServerResponse::StatusCode>(status));
+    }
+
+    qint64 total = 0;
+    QJsonObject resp;
+    resp[QLatin1String("ok")]         = true;
+    resp[QLatin1String("files")]      = firmwareFilesJson(files, total);
+    resp[QLatin1String("totalBytes")] = total;
+
+    Util::Logger::info(QStringLiteral("Firmware package uploaded by %1: %2 file(s), %3 bytes")
+                           .arg(sessionUsername(request)).arg(files.size()).arg(total));
+    return QHttpServerResponse(resp);
+}
+
+QHttpServerResponse ApiServer::handlePostFirmwareApply(const QHttpServerRequest &request)
+{
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+
+    QString error;
+    if (!Maintenance::Firmware::markForApply(error)) {
+        const bool conflict = error.startsWith(QLatin1String("No update package"))
+                           || error.startsWith(QLatin1String("This image"));
+        return jsonError(error, conflict ? QHttpServerResponse::StatusCode::Conflict
+                                         : QHttpServerResponse::StatusCode::InternalServerError);
+    }
+
+    Util::Logger::warning(QStringLiteral("Firmware update applied by %1; rebooting").arg(sessionUsername(request)));
+    scheduleReboot(false);
+
+    QJsonObject resp;
+    resp[QLatin1String("ok")]        = true;
+    resp[QLatin1String("rebooting")] = true;
+    return QHttpServerResponse(resp);
+}
+
+QHttpServerResponse ApiServer::handleDeleteFirmware(const QHttpServerRequest &request)
+{
+    if (auto err = requireAuth(request, RequiredRole::AdminOnly)) return std::move(*err);
+
+    Maintenance::Firmware::clearStaged();
+    Util::Logger::info(QStringLiteral("Firmware package removed by %1").arg(sessionUsername(request)));
+
+    QJsonObject resp;
+    resp[QLatin1String("ok")] = true;
     return QHttpServerResponse(resp);
 }
 

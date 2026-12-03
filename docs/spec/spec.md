@@ -176,3 +176,22 @@ SmartRoute 는 임베디드 통신변환 디바이스이며, 다수의 범용 �
   - `1`–`1440`: 그 시간(분) 동안 요청이 없으면 세션이 끝난다(401 `Session expired`).
   - 새 로그인 때는 만료된 세션을 먼저 지우고, 그래도 4개가 차 있을 때만 밀어낸다.
   - 설정 파일에 이미 값이 있는 장치(예: 예전 기본값 30)는 업데이트해도 그 값을 유지한다. 예전 백업을 복원하면 백업의 값이 적용된다.
+
+---
+
+## 17. 펌웨어 업데이트 (2026-12-03)
+
+TM2KMF-STD와 **같은 hex 업데이트**를 쓴다(사용자 결정). 경로와 파일 이름도 같다. 업데이트 파일은 사용자가 직접 만들고 시험해서 배포하므로 서명·모델 검사·Qt 호환 검사·되돌리기는 없다. 업로드와 적용은 **관리자만** 한다.
+
+| 구성 | 담당 | 내용 |
+|---|---|---|
+| 업로드·확인·풀기 | swr `POST /api/system/firmware` | 64 MB 이하, tar인지(zip·gzip 거부), 폴더 없는 평면인지, `firmware-rst.sh`가 있는지 본 뒤 `/etc/firmware/`를 비우고 푼다(`tar --no-same-owner`) |
+| 적용 | swr `POST /api/system/firmware/apply` | `/etc/firmware-rst.flg`에 `1`을 쓰고 약 2초 뒤 재부팅 |
+| 실행 | 이미지 `swr-update.service` + `/usr/sbin/swr-update.sh` (meta-swr) | 부팅 중 swr·lighttpd보다 먼저 `firmware-rst.sh`를 root로 한 번 실행(10분 제한). 플래그를 `0`으로, 결과를 `/home/root/update/last-result`·`update.log`에 기록 |
+| 결과 보고 | swr 시작 때 | 새 결과를 시스템 로그에 남김(ok는 INFO, 그 밖은 ERROR). 적용이 끝난 패키지 파일을 `/etc/firmware`에서 지움 |
+
+- 결과 값: `ok`, `fail`(명령 실패 또는 10분 초과), `rebooted`(스크립트가 재부팅), `interrupted`(실행 중 전원 차단, 다시 실행하지 않음, 일부만 적용됐을 수 있음), `no-script`.
+- 업데이트 파일 만들기: 바꿀 파일과 `firmware-rst.sh`(`set -ex`, `cp -f <파일> <위치>`, `sync`)를 한 폴더에 두고 `tar -cf <이름>.hex firmware-rst.sh <파일>…`. 압축하지 않는다. 스크립트 줄 끝이 CRLF여도 된다.
+- 업데이트가 덮어쓰지 않은 파일(설정, DB, 트렌드, 로그)은 그대로 남는다. 올려 두고 적용하지 않은 파일은 다음 업로드나 공장 초기화 때 지워진다.
+- 커널·Qt·OS를 바꾸려면 지금처럼 uuu로 다시 굽는다.
+

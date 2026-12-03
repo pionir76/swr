@@ -79,6 +79,7 @@
   - 백업 ZIP: 설정(트렌드 포함), 장비, 레지스터, 사용자, HMI
   - 복원: 항목을 골라서 하고, 미리 검증합니다.
   - 공장 초기화: DB·설정·트렌드 파일·로그·포트 주소·시간대/NTP를 출고 상태로 되돌린 뒤 재부팅(`docs/spec/spec.md` §14)
+  - 펌웨어 업데이트: TM2KMF-STD와 같은 hex(평면 tar + `firmware-rst.sh`) 업로드, 재부팅 중 이미지의 `swr-update.service`가 적용(`maintenance/FirmwareUpdate`, §17)
 - **시스템**
   - 시각, NTP, 시간대 설정(작업 스레드에서 실행)
   - 이더넷 포트 주소 설정: systemd-networkd 덮어쓰기 파일에 저장하고 재부팅해 적용(`utils/NetworkSettings`)
@@ -178,6 +179,8 @@ swr/
 | `/etc/systemd/network/05-swr-*.network` | 웹에서 바꾼 포트 주소. 없으면 이미지 기본값(`10-`, `20-` 파일)을 씁니다. 공장 초기화 때 지웁니다. |
 | `/var/www/html/` | 웹 UI (lighttpd) |
 | `/tmp/swr_restore/` | 복원 검증과 적용 사이의 임시 파일 |
+| `/etc/firmware/`, `/etc/firmware-rst.flg` | 펌웨어 업데이트 대기 파일과 적용 표시(1 = 다음 부팅에 적용) |
+| `/home/root/update/` | 펌웨어 업데이트 결과(`last-result`)와 기록(`update.log`) |
 
 ---
 

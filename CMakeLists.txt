@@ -117,6 +117,7 @@ add_executable(swr
   maintenance/BackupModels.h
   maintenance/BackupManager.h maintenance/BackupManager.cpp
   maintenance/RestoreManager.h maintenance/RestoreManager.cpp
+  maintenance/FirmwareUpdate.h maintenance/FirmwareUpdate.cpp
   TrendHandler/TrendFileWriter.h   TrendHandler/TrendFileWriter.cpp
   TrendHandler/TrendFileRecorder.h TrendHandler/TrendFileRecorder.cpp
   TrendHandler/TrendFileReader.h   TrendHandler/TrendFileReader.cpp

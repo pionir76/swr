@@ -130,6 +130,12 @@ private:
     // System Resources
     QHttpServerResponse handleGetSystemNetwork(const QHttpServerRequest &request);
     QHttpServerResponse handlePutSystemNetwork(const QHttpServerRequest &request);
+
+    // Firmware update (TM2KMF-STD hex way, maintenance/FirmwareUpdate)
+    QHttpServerResponse handleGetFirmware(const QHttpServerRequest &request);
+    QHttpServerResponse handlePostFirmware(const QHttpServerRequest &request);
+    QHttpServerResponse handlePostFirmwareApply(const QHttpServerRequest &request);
+    QHttpServerResponse handleDeleteFirmware(const QHttpServerRequest &request);
     QHttpServerResponse handleGetSystemResources(const QHttpServerRequest &request);
 
     // System Time
