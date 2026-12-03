@@ -47,9 +47,9 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안)</td></tr>
-      <tr><td class="k">작성일</td><td>2026-12-02</td></tr>
-      <tr><td class="k">기준</td><td>백엔드 swr main (2026-12-02 레지스터·접속 제한 반영), OS 이미지 wrynose, 정식 PCB(2026-11-13 검수)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리)</td></tr>
+      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03)</td></tr>
+      <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
     </table>
   </div>
@@ -57,7 +57,7 @@
     <div class="box legend">
       <b>표시</b><br>
       <span><span class="tag tbd">확인 필요</span> 자료가 없거나 측정·결정이 남은 값</span><br>
-      표시가 없는 값은 지금의 장치와 코드에서 확인한 값입니다. 미결 사항은 11장에 모았습니다.
+      표시가 없는 값은 지금의 장치와 코드에서 확인한 값입니다. 미결 사항과 완료 항목은 11장에 모았습니다.
     </div>
     <div class="toc">
       <b>목차</b>
@@ -193,7 +193,7 @@
   <tr><th style="width:8%">순서</th><th>내용</th></tr>
   <tr><td>1</td><td>설정 파일을 출고 기본값으로 (RS-485, 호스트 이름·NTP 서버·언어, Modbus 서버, 로그인 보안 정책, 트렌드 설정, HMI 설정)</td></tr>
   <tr><td>2</td><td>DB: 장비·레지스터·HMI·사용자(admin 제외)·로그인 이력 삭제, admin 비밀번호를 <code>admin</code>으로</td></tr>
-  <tr><td>3</td><td>트렌드 녹화 정지, 기록 파일(<code>.tnd</code>) 모두 삭제</td></tr>
+  <tr><td>3</td><td>트렌드 녹화 정지, 기록 파일(<code>.tnd</code>) 모두 삭제, 올려 두고 적용하지 않은 펌웨어 업데이트 파일 삭제</td></tr>
   <tr><td>4</td><td>이더넷 포트 주소를 기본값으로 (필드 192.168.0.150, 서비스 192.168.1.150)</td></tr>
   <tr><td>5</td><td>로그인 세션 종료</td></tr>
   <tr><td>6</td><td>시스템 로그 삭제</td></tr>
@@ -291,7 +291,7 @@
 <table>
   <tr><th>서비스</th><th>포트</th><th>내용</th></tr>
   <tr><td>Modbus TCP 서버</td><td>TCP 502 (설정 가능), 국번 1 (설정 가능)</td><td>설정으로 켬(기본 꺼짐). Holding Register 주소 = 통합 주소(0–65534). 읽기 FC03, 쓰기 FC06·FC16. 쓰기는 실제 장비로 전달. 여러 워드 레지스터는 첫 워드만. 레지스터를 바꿔도 재시작 불필요</td></tr>
-  <tr><td>웹 UI</td><td>HTTP 80 (lighttpd)</td><td>정적 화면 + <code>/api</code>를 앱으로 전달</td></tr>
+  <tr><td>웹 UI</td><td>HTTP 80 (lighttpd)</td><td>정적 화면 + <code>/api</code>를 앱으로 전달. 요청 크기 최대 64MB(펌웨어 업데이트 파일)</td></tr>
   <tr><td>REST API</td><td>HTTP 8080</td><td>웹 화면이 쓰는 API. 직접 접속도 가능</td></tr>
   <tr><td>SSH</td><td>TCP 22</td><td>유지보수용. 양산에도 열어 둠 (7.3 참고)</td></tr>
   <tr><td>LLMNR</td><td>5355</td><td>OS 이름 해석 서비스(systemd-resolved). 양산에도 그대로 둠</td></tr>
@@ -327,7 +327,7 @@
   <tr><td>사용자 관리, 로그인 이력, 로그인 보안 정책</td><td>○</td><td>×</td><td>×</td></tr>
   <tr><td>Modbus TCP 서버 설정, 시스템 설정, 설정 초기화</td><td>○</td><td>×</td><td>×</td></tr>
   <tr><td>시간·시간대·NTP, 이더넷 포트 주소</td><td>○</td><td>×</td><td>×</td></tr>
-  <tr><td>시스템 재시작, 백업·복원, 공장 초기화</td><td>○</td><td>×</td><td>×</td></tr>
+  <tr><td>시스템 재시작, 백업·복원, 공장 초기화, 펌웨어 업데이트</td><td>○</td><td>×</td><td>×</td></tr>
 </table>
 
 <h3>7.2 계정과 로그인</h3>
@@ -358,14 +358,34 @@
   <tr><td class="k">시스템 재시작</td><td>앱만 다시 시작 (관리자)</td></tr>
   <tr><td class="k">시각</td><td>NTP 사용·수동 시각 설정, 시간대(기본 Asia/Seoul), RTC 유지</td></tr>
   <tr><td class="k">상태 확인</td><td>CPU·메모리·디스크·온도, 포트 링크·속도·주소, 빌드 정보(커밋·빌드 시각)</td></tr>
-  <tr><td class="k">펌웨어 업데이트</td><td><span class="tag tbd">확인 필요</span> 미구현 (보류). 권장안: 웹에서 업데이트 묶음 파일을 올리는 방식</td></tr>
+  <tr><td class="k">펌웨어 업데이트</td><td>웹에서 업데이트 파일(<code>.hex</code>)을 올려 적용 (8.1). 관리자만</td></tr>
 </table>
+
+<h3>8.1 펌웨어 업데이트 (2026-12-03)</h3>
+<p>기존 제품 TM2KMF-STD와 <b>같은 hex 업데이트 방식</b>이고, 경로와 파일 이름도 같습니다. 업데이트 파일은 회사가 직접 만들고 시험해서 배포하므로 서명·모델 검사·되돌리기는 두지 않았습니다(사용자 결정).</p>
+<table>
+  <tr><th style="width:8%">순서</th><th style="width:22%">담당</th><th>내용</th></tr>
+  <tr><td>1</td><td>웹 화면 (관리자)</td><td>설정 → 시스템 유지보수 → 시스템 업데이트에서 <code>.hex</code> 파일을 고르고 올림. 진행률 표시</td></tr>
+  <tr><td>2</td><td>swr</td><td>64MB 이하, 압축하지 않은 tar인지(zip·gzip 거부), 폴더 없는 평면인지, <code>firmware-rst.sh</code>가 있는지 확인한 뒤 <code>/etc/firmware/</code>에 풀고 파일 목록을 보여 줌</td></tr>
+  <tr><td>3</td><td>웹 화면 → swr</td><td>"적용(재부팅)"을 누르면 <code>/etc/firmware-rst.flg</code>에 1을 쓰고 약 2초 뒤 재부팅</td></tr>
+  <tr><td>4</td><td>OS 이미지 <code>swr-update.service</code></td><td>부팅 중 swr·웹서버보다 먼저 <code>firmware-rst.sh</code>를 root로 한 번 실행(10분 제한). 플래그를 0으로 돌리고 결과를 <code>/home/root/update/</code>에 기록</td></tr>
+  <tr><td>5</td><td>swr · 웹 화면</td><td>새 파일로 시작. 결과를 시스템 로그에 남기고, 다시 로그인하면 화면에 결과를 보여 줌. 적용이 끝난 파일은 지움</td></tr>
+</table>
+<ul>
+  <li><b>업데이트 파일 만들기:</b> 바꿀 파일과 <code>firmware-rst.sh</code>(예: <code>set -ex</code> / <code>cp -f swr /usr/bin/swr</code> / <code>sync</code>)를 한 폴더에 두고 <code>tar -cf 이름.hex firmware-rst.sh 파일…</code>로 묶습니다. 압축하지 않습니다. 스크립트 줄 끝이 CRLF여도 됩니다.</li>
+  <li><b>결과 값:</b> <code>ok</code>, <code>fail</code>(명령 실패 또는 10분 초과), <code>rebooted</code>(스크립트가 재부팅), <code>interrupted</code>(실행 중 전원 차단 — 다시 실행하지 않으며 일부만 적용됐을 수 있음), <code>no-script</code>.</li>
+  <li><b>걸리는 시간:</b> 재부팅부터 다시 접속까지 약 40초 + 스크립트 실행 시간.</li>
+  <li><b>유지되는 것:</b> 업데이트가 덮어쓰지 않은 파일(설정, DB, 트렌드 기록, 로그)은 그대로 남습니다.</li>
+  <li><b>대상이 아닌 것:</b> 커널·부트로더·Qt·OS를 바꾸려면 지금처럼 uuu로 다시 굽습니다.</li>
+  <li><b>되돌리기 없음:</b> 잘못된 업데이트는 이전 파일을 담은 업데이트 파일을 다시 올리거나 재플래시로 복구합니다.</li>
+  <li><b>시험:</b> 2026-12-03 정식 PCB에서 웹 화면으로 swr 실행 파일·웹 파일·텍스트 파일 교체 시험 성공(결과 <code>ok</code>, 파일 3개 md5 일치). 실패 스크립트는 <code>fail</code>로 기록됨을 확인.</li>
+</ul>
 
 <!-- ===================== 9 ===================== -->
 <h2>9. 웹 화면 기능</h2>
 <table>
   <tr><th style="width:22%">화면</th><th>내용</th></tr>
-  <tr><td class="k">대시보드</td><td>폴링·장비 상태, 통신 경보, 최근 로그, 주요 실시간 값</td></tr>
+  <tr><td class="k">대시보드</td><td>폴링·장비 상태, 통신 경보, 최근 로그, 주요 실시간 값, 빌드 정보</td></tr>
   <tr><td class="k">실시간</td><td>레지스터 값 조회와 쓰기(매니저 이상)</td></tr>
   <tr><td class="k">장비</td><td>장비 등록·수정·삭제, 통신 설정, 사용/사용 안 함</td></tr>
   <tr><td class="k">레지스터</td><td>장비별 레지스터 등록, 통합 주소, 배율·표시 형식</td></tr>
@@ -373,9 +393,9 @@
   <tr><td class="k">HMI</td><td>사용자 정의 화면 편집과 운전 화면, 태그·계산식, 내보내기·불러오기</td></tr>
   <tr><td class="k">로그</td><td>시스템 로그 조회 (수준·기간 필터)</td></tr>
   <tr><td class="k">사용자</td><td>계정 관리, 로그인 이력, 로그인 보안 정책</td></tr>
-  <tr><td class="k">설정</td><td>RS-485, 이더넷 포트 주소, Modbus 서버, 시간·NTP, 언어, 백업·복원, 초기화, 재시작</td></tr>
+  <tr><td class="k">설정</td><td>RS-485, 이더넷 포트 주소, Modbus 서버, 시간·NTP, 언어, 백업·복원, 초기화, 재시작, 시스템 업데이트(펌웨어)</td></tr>
 </table>
-<p class="note">화면 언어: 한국어, 영어, 일본어, 중국어. 세부 화면 사양은 swr_web 저장소 문서를 따릅니다.</p>
+<p class="note">화면 언어: 1차 출시는 <b>한국어만</b> 씁니다. 설정의 언어 선택은 숨겨 두었고, 영어 등 번역은 메뉴·로그인·로그 화면에만 있습니다. 화면의 제품 표기는 SWR100입니다. 세부 화면 사양은 swr_web 저장소 문서를 따릅니다.</p>
 
 <!-- ===================== 10 ===================== -->
 <h2>10. 소프트웨어 구성</h2>
@@ -383,6 +403,7 @@
   <tr><td class="k">OS</td><td>Yocto Linux (NXP i.MX 배포판 6.18-wrynose), 커널 6.18.37, systemd 259</td></tr>
   <tr><td class="k">앱</td><td>swr (Qt 6.11, C++17), systemd 서비스 <code>swr.service</code>, 종료되면 3초 뒤 자동 재시작</td></tr>
   <tr><td class="k">웹 서버</td><td>lighttpd 1.4.82</td></tr>
+  <tr><td class="k">업데이트 서비스</td><td><code>swr-update.service</code> + <code>/usr/sbin/swr-update.sh</code> (부팅 중 swr보다 먼저 펌웨어 업데이트 적용, 8.1)</td></tr>
   <tr><td class="k">DB</td><td>SQLite 3.51 (<code>/var/lib/swr/smartroute.db</code>, 로그 <code>smartroute_log.db</code>)</td></tr>
   <tr><td class="k">설정</td><td><code>/etc/swr/config.json</code> (원자적 저장, 읽을 수 없으면 기본값으로 다시 만듦)</td></tr>
   <tr><td class="k">버전 확인</td><td>웹 시스템 정보와 시작 로그에 빌드 커밋·빌드 시각 표시</td></tr>
@@ -399,20 +420,35 @@
   <li>Modbus TCP 서버는 Holding Register만 제공하고, 여러 워드 레지스터는 첫 워드만 다룸</li>
   <li>PC-Link는 비트 읽기·쓰기 없음</li>
   <li>트렌드 기록도 여러 워드 레지스터는 첫 워드만 기록</li>
-  <li>펌웨어 업데이트 미구현</li>
+  <li>펌웨어 업데이트는 서명·모델 검사·되돌리기가 없음(사용자 결정). 커널·OS 변경은 재플래시</li>
 </ul>
 
-<h3>11.2 미결 사항</h3>
+<h3>11.2 미결 사항 (2026-12-03 프론트·백엔드 확인)</h3>
 <table>
-  <tr><th style="width:5%">#</th><th style="width:36%">항목</th><th>상태·다음 할 일</th></tr>
-  <tr><td>1</td><td>장비당 레지스터 100개 제한</td><td>완료 (2026-12-02). 웹 화면 "n / 100" 표시는 프론트 작업</td></tr>
-  <tr><td>2</td><td>웹 동시 로그인 4개, 세션 타임아웃 설정(기본 적용 안 함)</td><td>완료 (2026-12-02). 화면에 "적용 안 함(0)" 선택과 밀려남 안내는 프론트 작업</td></tr>
-  <tr><td>3</td><td>Modbus TCP 서버 동시 연결 4개</td><td>완료 (2026-12-02). 사라진 마스터 정리(약 90초)는 실제 케이블 분리로 확인 필요</td></tr>
-  <tr><td>4</td><td>외형 크기·설치 방식·보관 온도·인증·절연·서지, SWR100 단독 소비 전력·중량</td><td><span class="tag tbd">확인 필요</span> 하드웨어 자료 필요</td></tr>
-  <tr><td>5</td><td>SSH root 비밀번호 로그인, 빈 비밀번호 허용</td><td><span class="tag tbd">확인 필요</span> OS 이미지 설정. 양산 전 검토</td></tr>
-  <tr><td>6</td><td>MAC 주소 기록</td><td><span class="tag tbd">확인 필요</span> 양산 공정에서 포트마다 기록</td></tr>
-  <tr><td>7</td><td>수집 성능 측정</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개 기준 주기 측정</td></tr>
-  <tr><td>8</td><td>펌웨어 업데이트</td><td>보류 (2026-12-01 결정)</td></tr>
+  <tr><th style="width:5%">#</th><th style="width:38%">항목</th><th style="width:14%">담당</th><th>상태·다음 할 일</th></tr>
+  <tr><td>1</td><td>수집 성능 측정</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개 기준. 장비·시뮬레이터 준비 결정 필요</td></tr>
+  <tr><td>2</td><td>Modbus 서버: 연결을 닫지 않고 사라진 마스터 정리(약 90초)</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 실제 마스터 케이블 분리로 확인</td></tr>
+  <tr><td>3</td><td>장치 OS 호스트 이름이 "smartroute"</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 이미지 설정. 앱·화면은 SWR100으로 바꿈</td></tr>
+  <tr><td>4</td><td>시스템 로그 문구 한글화 (Modbus 연결 거부 로그 포함)</td><td>프론트·백엔드</td><td>보류(모두 영문, 함께 정하기로 함)</td></tr>
+  <tr><td>5</td><td>실시간 화면의 상태·품질 용어, 비트 이름(bitLabels) 표시</td><td>프론트</td><td>보류</td></tr>
+  <tr><td>6</td><td>HMI 다음 단계(C-3·C-4·C-5)</td><td>프론트</td><td>보류</td></tr>
+  <tr><td>7</td><td>작은 화면(1366×768)에서 일부 화면이 세로로 넘침</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 1500×950 이상은 문제없음. 조정할지 결정</td></tr>
+  <tr><td>8</td><td>포트 주소 변경 뒤 PC가 새 대역에 없을 때 나오는 안내(3분 뒤)</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 실제 저장 4건 확인, 이 경우만 미확인</td></tr>
+  <tr><td>9</td><td>외형 크기·설치 방식·보관 온도·인증·절연·서지, SWR100 단독 소비 전력·중량</td><td>하드웨어</td><td><span class="tag tbd">확인 필요</span> 하드웨어 자료 필요</td></tr>
+  <tr><td>10</td><td>SSH root 비밀번호 로그인, 빈 비밀번호 허용 설정</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 양산 전 검토(빈 비밀번호 계정 없음, root 비밀번호 전 장치 동일)</td></tr>
+  <tr><td>11</td><td>MAC 주소 기록</td><td>양산 공정</td><td><span class="tag tbd">확인 필요</span> 포트마다 기록</td></tr>
+</table>
+
+<h3>11.3 완료된 항목</h3>
+<table>
+  <tr><th style="width:5%">#</th><th style="width:38%">항목</th><th>반영 (커밋)</th></tr>
+  <tr><td>1</td><td>장비당 레지스터 100개 제한</td><td>백엔드 69faba3, 화면 "n / 100"·추가 막기·오류 문구 510d53d</td></tr>
+  <tr><td>2</td><td>장비 20대 제한 화면 표시</td><td>화면 "n / 20"·추가 막기 1563f4e</td></tr>
+  <tr><td>3</td><td>웹 동시 로그인 4개, 세션 타임아웃 설정(기본 적용 안 함)</td><td>백엔드 69faba3, 화면 "적용 안 함(0)"·밀려남 안내·오류 문구 1583b99 (장치에서 밀려남 확인)</td></tr>
+  <tr><td>4</td><td>Modbus TCP 서버 동시 연결 4개</td><td>백엔드 b3f1435, 설정 카드 안내 1563f4e</td></tr>
+  <tr><td>5</td><td>이더넷 포트 주소 설정</td><td>백엔드 c9a9476, 화면 964b79f·1583b99 (장치 저장 4건 확인)</td></tr>
+  <tr><td>6</td><td>펌웨어 업데이트 (hex)</td><td>백엔드 5a2efc1, 화면 356cce2, 이미지 meta-swr ad9587e (통합 시험 성공)</td></tr>
+  <tr><td>7</td><td>제품명 SWR100, 기본 호스트 이름 swr100</td><td>백엔드 fcdb919, 화면 표기 8786d63</td></tr>
 </table>
 
 </body>
