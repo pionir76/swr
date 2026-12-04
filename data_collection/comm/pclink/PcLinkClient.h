@@ -10,22 +10,15 @@
 namespace DataCollection {
 namespace Comm {
 
-// Samwontech PCLink ASCII protocol client.
-// Supports word-register read/write only; bit operations are not available.
+// Samwontech PC-Link over RS-485, with or without SUM (PcLinkFrame.h).
+// Sequential word read (RSD) and write (WSD) only; no bit operations.
 class PcLinkClient : public IDeviceClient {
 public:
-    explicit PcLinkClient(const Model::DeviceConnection &connection, SerialBus &bus);
+    PcLinkClient(const Model::DeviceConnection &connection, SerialBus &bus, bool withSum);
     ~PcLinkClient() override = default;
 
     // The worker owns the shared bus; a client can only report that it is closed.
-    bool connect() override
-    {
-        if (m_bus.isOpen())
-            return true;
-        m_lastError = QStringLiteral("PCLink: serial bus not open");
-        m_silent = true;
-        return false;
-    }
+    bool connect() override;
     void disconnect() override { }
     bool isConnected() const override { return m_bus.isOpen(); }
 
@@ -44,16 +37,13 @@ public:
     QString errorString() const override;
 
 private:
-    QByteArray buildReadFrame(int address, int count) const;
-    QByteArray buildWriteFrame(int address, const QVector<quint16> &values) const;
-    bool parseReadResponse(const QByteArray &response, int expectedCount,
-                           QVector<quint16> &out, QString &error) const;
-    bool parseWriteResponse(const QByteArray &response, QString &error) const;
-    bool sendRequest(const QByteArray &request, QByteArray &response, QString &error);
-    static QByteArray checksum(const QByteArray &data);
+    bool busOpen(QString &error);
+    bool sendRequest(const QByteArray &request, QByteArray &reply, QString &error);
+    bool failed(const QString &message, QString &error);
 
     Model::DeviceConnection m_connection;
     SerialBus &m_bus;
+    bool       m_withSum;
     QString    m_lastError;
 };
 

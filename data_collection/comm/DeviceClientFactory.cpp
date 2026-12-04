@@ -14,7 +14,9 @@ std::unique_ptr<IDeviceClient> createDeviceClient(const Model::DeviceConnection 
     // A serial protocol needs the bus, and a TCP protocol must not hold the bus
     // worker. A mismatch (an old DB row the API now rejects) gets no client, so
     // the device reports "not initialized" instead of crashing or blocking the bus.
-    if (Model::isSerialProtocol(connection.protocol) != (bus != nullptr))
+    const bool serial = (bus != nullptr);
+    if (!Model::protocolAllowedOn(connection.protocol, serial ? Model::DeviceConnection::ConnectionType::Serial
+                                                              : Model::DeviceConnection::ConnectionType::Tcp))
         return nullptr;
 
     switch (connection.protocol) {
@@ -29,9 +31,11 @@ std::unique_ptr<IDeviceClient> createDeviceClient(const Model::DeviceConnection 
         return std::make_unique<ModbusTCPClient>(connection);
 
     case Model::DeviceConnection::Protocol::PcLink:
-        return std::make_unique<PcLinkClient>(connection, *bus);
+        return std::make_unique<PcLinkClient>(connection, *bus, false);
 
     case Model::DeviceConnection::Protocol::PcLinkSum:
+        if (serial)
+            return std::make_unique<PcLinkClient>(connection, *bus, true);
         return std::make_unique<PcLinkSumTCPClient>(connection);
 
     default:

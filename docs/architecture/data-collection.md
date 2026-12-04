@@ -51,7 +51,9 @@ swr/
         ModbusASCIIClient.h
         ModbusASCIIClient.cpp
       pclink/
-        PcLinkClient.h            ← Samwontech PCLink ASCII over RS485
+        PcLinkFrame.h             ← Samwontech PC-Link 프레임 (RSD/WSD, SUM 선택) — RS-485·TCP 공용
+        PcLinkFrame.cpp
+        PcLinkClient.h            ← Samwontech PC-Link / PC-Link SUM over RS485
         PcLinkClient.cpp
         PcLinkSumTCPClient.h      ← Samwontech PCLink+SUM over TCP
         PcLinkSumTCPClient.cpp
@@ -177,7 +179,8 @@ swr/
 - `modbus/ModbusRTUClient` : RS485 기반 Modbus RTU 구현 (CRC16), `SerialBus&` 사용
 - `modbus/ModbusTCPClient` : Ethernet 기반 Modbus TCP 구현 (MBAP Header, QTcpSocket)
 - `modbus/ModbusASCIIClient` : RS485 기반 Modbus ASCII 구현 (LRC), `SerialBus&` 사용
-- `pclink/PcLinkClient` : Samwontech PCLink ASCII over RS485, `SerialBus&` 사용
+- `pclink/PcLinkFrame` : 삼원테크 PC-Link 프레임 만들기·해석(`STX 국번 RSD,개수,주소 [SUM] CR LF`), RS-485와 TCP가 같이 씀
+- `pclink/PcLinkClient` : Samwontech PC-Link·PC-Link SUM over RS485, `SerialBus&` 사용 (생성자의 withSum으로 구분)
 - `pclink/PcLinkSumTCPClient` : Samwontech PCLink+SUM over TCP (QTcpSocket, RSD/WSD 연속 읽기/쓰기)
 - `DeviceClientFactory` : `DeviceConnection` 설정을 바탕으로 적합한 `IDeviceClient` 생성. 시리얼 프로토콜은 `SerialBus*`를 추가 인자로 받음
 - `RegisterExecutor` : `RegisterConfig` 기반 읽기/쓰기 실행, 바이트 오더 처리, 최대 읽기 수량 제한(64 words/coils), 배치 읽기(`readBatch`) 지원
@@ -287,5 +290,6 @@ swr/
 | Modbus RTU | RS485 (Serial) | 완료 |
 | Modbus ASCII | RS485 (Serial) | 완료 |
 | Modbus TCP | Ethernet (TCP) | 완료 |
-| PCLink ASCII | RS485 (Serial) | 완료 |
+| PCLink | RS485 (Serial) | 완료 (2026-12-04 삼원테크 형식으로 다시 작성) |
+| PCLink+SUM | RS485 (Serial) | 완료 (2026-12-04) |
 | PCLink+SUM TCP | Ethernet (TCP) | 완료 |

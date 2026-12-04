@@ -101,6 +101,7 @@ add_executable(swr
   data_collection/comm/modbus/ModbusRTUClient.h data_collection/comm/modbus/ModbusRTUClient.cpp
   data_collection/comm/modbus/ModbusTCPClient.h data_collection/comm/modbus/ModbusTCPClient.cpp
   data_collection/comm/pclink/PcLinkClient.h data_collection/comm/pclink/PcLinkClient.cpp
+  data_collection/comm/pclink/PcLinkFrame.h data_collection/comm/pclink/PcLinkFrame.cpp
   data_collection/comm/IDeviceClient.h
   data_collection/comm/SerialBus.h data_collection/comm/SerialBus.cpp
   data_collection/comm/DeviceClientFactory.h data_collection/comm/DeviceClientFactory.cpp

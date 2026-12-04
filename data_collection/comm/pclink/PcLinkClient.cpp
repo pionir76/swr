@@ -1,73 +1,75 @@
 #include "PcLinkClient.h"
+#include "PcLinkFrame.h"
 
-#include <QString>
-
-// ---------------------------------------------------------------------------
-// Samwontech PCLink ASCII protocol
-//
-// Read request frame layout  (all ASCII, terminated with CR):
-//   ENQ(05h) + STN(2) + CMD(2) + CNT(2) + ADDR(4) + NUM(2) + SUM(2) + EOT(04h)
-//
-// Read response frame layout:
-//   STX(02h) + STN(2) + CMD(2) + CNT(2) + DATA(count*4 hex chars) + SUM(2) + ETX(03h)
-//
-// Write request frame layout:
-//   ENQ(05h) + STN(2) + CMD(2) + CNT(2) + ADDR(4) + NUM(2) + DATA(count*4) + SUM(2) + EOT(04h)
-//
-// Write response frame layout:
-//   ACK(06h)  on success
-//   NAK(15h)  on failure
-// ---------------------------------------------------------------------------
+#include <QElapsedTimer>
 
 namespace DataCollection {
 namespace Comm {
 
-PcLinkClient::PcLinkClient(const Model::DeviceConnection &connection, SerialBus &bus)
+// Same silent gaps as Modbus RTU on the shared bus (ModbusRTUClient.cpp).
+static constexpr int kInterFrameGapMs  = 20;   // next frame to the same device
+static constexpr int kSlaveChangeGapMs = 100;  // first frame after another device's exchange
+
+PcLinkClient::PcLinkClient(const Model::DeviceConnection &connection, SerialBus &bus, bool withSum)
     : m_connection(connection)
     , m_bus(bus)
+    , m_withSum(withSum)
 {}
 
-bool PcLinkClient::readWords(int address, int count,
-                             QVector<quint16> &out, QString &error)
+bool PcLinkClient::connect()
 {
-    if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("PCLink: serial bus not open"); m_silent = true;
-        error = m_lastError;
-        return false;
-    }
+    QString ignored;
+    return busOpen(ignored);
+}
 
-    QByteArray response;
-    if (!sendRequest(buildReadFrame(address, count), response, error))
+bool PcLinkClient::busOpen(QString &error)
+{
+    if (m_bus.isOpen())
+        return true;
+    m_silent = true;
+    return failed(QStringLiteral("%1: serial bus not open").arg(PcLink::protocolName(m_withSum)), error);
+}
+
+bool PcLinkClient::failed(const QString &message, QString &error)
+{
+    error = m_lastError = message;
+    return false;
+}
+
+bool PcLinkClient::readWords(int address, int count, QVector<quint16> &out, QString &error)
+{
+    if (!busOpen(error))
         return false;
-    return parseReadResponse(response, count, out, error);
+
+    QByteArray reply;
+    if (!sendRequest(PcLink::buildReadFrame(m_connection.slaveId, address, count, m_withSum), reply, error))
+        return false;
+    if (!PcLink::parseReadReply(reply, count, m_withSum, out, error))
+        return failed(error, error);
+    return true;
 }
 
 bool PcLinkClient::writeWords(int address, const QVector<quint16> &values, QString &error)
 {
-    if (!m_bus.isOpen()) {
-        m_lastError = QStringLiteral("PCLink: serial bus not open"); m_silent = true;
-        error = m_lastError;
+    if (!busOpen(error))
         return false;
-    }
 
-    QByteArray response;
-    if (!sendRequest(buildWriteFrame(address, values), response, error))
+    QByteArray reply;
+    if (!sendRequest(PcLink::buildWriteFrame(m_connection.slaveId, address, values, m_withSum), reply, error))
         return false;
-    return parseWriteResponse(response, error);
+    if (!PcLink::parseWriteReply(reply, m_withSum, error))
+        return failed(error, error);
+    return true;
 }
 
 bool PcLinkClient::readBits(int, int, QVector<bool> &, QString &error)
 {
-    m_lastError = QStringLiteral("PCLink: bit register read not supported");
-    error = m_lastError;
-    return false;
+    return failed(QStringLiteral("%1: bit read not supported").arg(PcLink::protocolName(m_withSum)), error);
 }
 
 bool PcLinkClient::writeBits(int, const QVector<bool> &, QString &error)
 {
-    m_lastError = QStringLiteral("PCLink: bit register write not supported");
-    error = m_lastError;
-    return false;
+    return failed(QStringLiteral("%1: bit write not supported").arg(PcLink::protocolName(m_withSum)), error);
 }
 
 QString PcLinkClient::errorString() const
@@ -75,134 +77,55 @@ QString PcLinkClient::errorString() const
     return m_lastError;
 }
 
-QByteArray PcLinkClient::buildReadFrame(int address, int count) const
+bool PcLinkClient::sendRequest(const QByteArray &request, QByteArray &reply, QString &error)
 {
-    const QString stn  = QStringLiteral("%1").arg(m_connection.slaveId, 2, 16, QLatin1Char('0')).toUpper();
-    const QString addr = QStringLiteral("%1").arg(address, 4, 16, QLatin1Char('0')).toUpper();
-    const QString num  = QStringLiteral("%1").arg(count,   2, 16, QLatin1Char('0')).toUpper();
+    const QString name = PcLink::protocolName(m_withSum);
+    const int timeoutMs = m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000;
 
-    const QByteArray body = (stn + QLatin1String("RD") + QLatin1String("01") + addr + num).toLatin1();
-
-    QByteArray frame;
-    frame.append(char(0x05));
-    frame.append(body);
-    frame.append(checksum(body));
-    frame.append(char(0x04));
-    return frame;
-}
-
-QByteArray PcLinkClient::buildWriteFrame(int address, const QVector<quint16> &values) const
-{
-    const QString stn  = QStringLiteral("%1").arg(m_connection.slaveId, 2, 16, QLatin1Char('0')).toUpper();
-    const QString addr = QStringLiteral("%1").arg(address,       4, 16, QLatin1Char('0')).toUpper();
-    const QString num  = QStringLiteral("%1").arg(values.size(), 2, 16, QLatin1Char('0')).toUpper();
-
-    QString dataStr;
-    for (quint16 word : values)
-        dataStr += QStringLiteral("%1").arg(word, 4, 16, QLatin1Char('0')).toUpper();
-
-    const QByteArray body =
-        (stn + QLatin1String("WD") + QLatin1String("01") + addr + num + dataStr).toLatin1();
-
-    QByteArray frame;
-    frame.append(char(0x05));
-    frame.append(body);
-    frame.append(checksum(body));
-    frame.append(char(0x04));
-    return frame;
-}
-
-bool PcLinkClient::parseReadResponse(const QByteArray &response,
-                                     int expectedCount,
-                                     QVector<quint16> &out,
-                                     QString &error) const
-{
-    const int minLen = 1 + 2 + 2 + 2 + expectedCount * 4 + 2 + 1;
-    if (response.size() < minLen) {
-        const_cast<PcLinkClient *>(this)->m_lastError =
-            QStringLiteral("PCLink read response too short");
-        error = m_lastError;
-        return false;
-    }
-
-    if (static_cast<quint8>(response.at(0)) != 0x02) {
-        const_cast<PcLinkClient *>(this)->m_lastError =
-            QStringLiteral("PCLink: missing STX in response");
-        error = m_lastError;
-        return false;
-    }
-
-    const QByteArray body        = response.mid(1, response.size() - 4);
-    const QByteArray receivedSum = response.mid(response.size() - 3, 2);
-    if (checksum(body) != receivedSum) {
-        const_cast<PcLinkClient *>(this)->m_lastError =
-            QStringLiteral("PCLink: checksum mismatch in read response");
-        error = m_lastError;
-        return false;
-    }
-
-    const int dataOffset = 7;
-    out.clear();
-    out.reserve(expectedCount);
-    for (int i = 0; i < expectedCount; ++i) {
-        const QByteArray wordHex = response.mid(dataOffset + i * 4, 4);
-        bool ok = false;
-        const quint16 word = static_cast<quint16>(wordHex.toUShort(&ok, 16));
-        if (!ok) {
-            const_cast<PcLinkClient *>(this)->m_lastError =
-                QStringLiteral("PCLink: invalid hex data in response");
-            error = m_lastError;
-            return false;
-        }
-        out.append(word);
-    }
-    return true;
-}
-
-bool PcLinkClient::parseWriteResponse(const QByteArray &response, QString &error) const
-{
-    if (response.isEmpty() || static_cast<quint8>(response.at(0)) != 0x06) {
-        const_cast<PcLinkClient *>(this)->m_lastError =
-            QStringLiteral("PCLink: write NAK or unexpected response");
-        error = m_lastError;
-        return false;
-    }
-    return true;
-}
-
-bool PcLinkClient::sendRequest(const QByteArray &request,
-                               QByteArray &response,
-                               QString &error)
-{
-    m_silent = false;
+    m_bus.waitForIdle(m_bus.lastPeer() == this ? kInterFrameGapMs : kSlaveChangeGapMs);
     m_bus.clearBuffers();
+    m_silent = false;
 
     const qint64 written = m_bus.write(request);
-    if (written != request.size() ||
-        !m_bus.waitForBytesWritten(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 1000)) {
-        m_lastError = QStringLiteral("PCLink write failed: %1").arg(m_bus.errorString()); m_silent = true;
-        error = m_lastError;
-        return false;
+    if (written != request.size() || !m_bus.waitForBytesWritten(timeoutMs)) {
+        m_bus.markIdle(this);
+        m_silent = true;
+        return failed(QStringLiteral("%1: write failed: %2").arg(name, m_bus.errorString()), error);
     }
 
-    if (!m_bus.waitForReadyRead(m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000)) {
-        m_lastError = QStringLiteral("PCLink timeout waiting for response"); m_silent = true;
-        error = m_lastError;
-        return false;
+    //-----------------------------------------------------------//
+    // The reply ends with CR LF, so stop as soon as a whole frame
+    // from this station is in; the exchange shares one deadline.
+    //-----------------------------------------------------------//
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QByteArray buffer;
+    bool gotBytes = false;
+
+    for (;;) {
+        const int remaining = timeoutMs - static_cast<int>(elapsed.elapsed());
+        if (remaining <= 0 || !m_bus.waitForReadyRead(remaining)) {
+            m_bus.markIdle(this);
+            m_silent = !gotBytes;
+            return failed(gotBytes ? QStringLiteral("%1: incomplete reply").arg(name)
+                                   : QStringLiteral("%1: timeout waiting for reply").arg(name), error);
+        }
+        const QByteArray chunk = m_bus.readAll();
+        gotBytes = gotBytes || !chunk.isEmpty();
+        buffer += chunk;
+
+        // A request frame is never its own reply (an echo on the line is skipped).
+        while (PcLink::takeFrame(buffer, m_connection.slaveId, reply)) {
+            if (reply != request) {
+                m_bus.markIdle(this);
+                return true;
+            }
+        }
+        if (buffer.size() > PcLink::kMaxFrameBytes) {
+            m_bus.markIdle(this);
+            return failed(QStringLiteral("%1: reply too long").arg(name), error);
+        }
     }
-
-    response = m_bus.readAll();
-    response.append(m_bus.readUntilSilence(50, m_connection.timeoutMs > 0 ? m_connection.timeoutMs : 3000));
-
-    return true;
-}
-
-QByteArray PcLinkClient::checksum(const QByteArray &data)
-{
-    quint8 sum = 0;
-    for (auto byte : data)
-        sum += static_cast<quint8>(byte);
-    return QStringLiteral("%1").arg(sum, 2, 16, QLatin1Char('0')).toUpper().toLatin1();
 }
 
 } // namespace Comm

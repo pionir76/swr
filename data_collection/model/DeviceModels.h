@@ -306,21 +306,28 @@ inline QString protocolToString(DeviceConnection::Protocol protocol)
 }
 
 // Serial protocols run on the RS-485 bus; the others open their own TCP socket.
-inline bool isSerialProtocol(DeviceConnection::Protocol protocol)
+// Protocols each connection type can carry:
+//   serial: Modbus RTU, Modbus ASCII, PC-Link, PC-Link SUM
+//   tcp   : Modbus TCP, PC-Link SUM
+inline bool protocolAllowedOn(DeviceConnection::Protocol protocol, DeviceConnection::ConnectionType type)
 {
-    return protocol == DeviceConnection::Protocol::ModbusRtu
-        || protocol == DeviceConnection::Protocol::ModbusAscii
-        || protocol == DeviceConnection::Protocol::PcLink;
+    using P = DeviceConnection::Protocol;
+    const bool serial = (type == DeviceConnection::ConnectionType::Serial);
+    switch (protocol) {
+    case P::ModbusRtu:
+    case P::ModbusAscii:
+    case P::PcLink:    return serial;
+    case P::ModbusTcp: return !serial;
+    case P::PcLinkSum: return true;
+    default:           return false;
+    }
 }
 
 // The connection type decides which worker polls the device, so the protocol
-// has to belong to it: serial needs a serial protocol, tcp a TCP one.
+// has to be one that connection type carries.
 inline bool protocolMatchesConnection(const DeviceConnection &connection)
 {
-    if (connection.protocol == DeviceConnection::Protocol::Unknown)
-        return false;
-    return isSerialProtocol(connection.protocol)
-        == (connection.type == DeviceConnection::ConnectionType::Serial);
+    return protocolAllowedOn(connection.protocol, connection.type);
 }
 
 inline DeviceConnection::Protocol protocolFromString(const QString &s)

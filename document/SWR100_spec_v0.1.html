@@ -47,7 +47,7 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM)</td></tr>
       <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04)</td></tr>
       <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
@@ -90,7 +90,7 @@
 </ul>
 <table>
   <tr><th style="width:22%">구간</th><th>연결</th></tr>
-  <tr><td class="k">현장 쪽 (수집)</td><td>RS-485: Modbus RTU·ASCII, PC-Link 장비<br>필드 포트(위쪽 RJ45): Modbus TCP, PC-Link SUM TCP 장비</td></tr>
+  <tr><td class="k">현장 쪽 (수집)</td><td>RS-485: Modbus RTU·ASCII, PC-Link·PC-Link SUM 장비<br>필드 포트(위쪽 RJ45): Modbus TCP, PC-Link SUM TCP 장비</td></tr>
   <tr><td class="k">SWR100 내부</td><td>폴링 → 레지스터 테이블 → 트렌드 기록 · HMI 계산</td></tr>
   <tr><td class="k">상위 쪽 (제공)</td><td>서비스 포트(아래쪽 RJ45) 또는 필드 포트: 상위 Modbus 마스터(SCADA·HMI) → Modbus TCP 서버(502)<br>웹 브라우저 → 웹 UI(HTTP 80) · REST API(8080), 유지보수 노트북</td></tr>
 </table>
@@ -267,7 +267,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td class="k">장비당 최대 레지스터 수</td><td>100개 (여러 워드짜리 레지스터도 1개로 셈)<br>초과 시 추가 거부(409), 그런 장비가 든 백업은 복원 거부<br><span class="note">처음 50개로 정했으나 실제 장비 TEMI2KMF가 90개를 사용해 100개로 변경 (2026-12-02)</span></td></tr>
   <tr><td class="k">전체 최대 레지스터 수</td><td>2,000개 (20대 × 100개)</td></tr>
   <tr><td class="k">국번(국 주소)</td><td>Modbus RTU·ASCII 1–247<br>Modbus TCP 유닛 ID 0–255<br>PC-Link 0–99</td></tr>
-  <tr><td class="k">읽기 주기 (장비마다)</td><td>장비의 등록 레지스터 전체를 한 번 읽는 주기 (요청 하나의 간격이 아님)<br>한 주기 안에서 주소가 이어진 레지스터는 요청 하나로 묶고(최대 125워드), 묶인 요청은 연달아 전송<br><b>자동 (기본값)</b>: 주기 입력 없음<br>&nbsp;· RS-485: 쉬지 않고 연속으로 읽음 (같은 포트의 장비는 차례로)<br>&nbsp;· TCP: 한 번 읽는 데 걸린 시간 × 1.3만큼 쉰 뒤 다시 읽음 (최소 0.5초)<br><b>수동</b>: 100ms – 3,600,000ms (1시간)<br>&nbsp;· 읽기 시작부터 다음 읽기 시작까지의 간격 (RS-485·TCP 같음)<br>&nbsp;· 한 번 읽는 시간이 주기보다 길면 끝나는 즉시 다음 읽기 시작</td></tr>
+  <tr><td class="k">읽기 주기 (장비마다)</td><td>장비의 등록 레지스터 전체를 한 번 읽는 주기 (요청 하나의 간격이 아님)<br>한 주기 안에서 주소가 이어진 레지스터는 요청 하나로 묶고(최대 64워드), 묶인 요청은 연달아 전송<br><b>자동 (기본값)</b>: 주기 입력 없음<br>&nbsp;· RS-485: 쉬지 않고 연속으로 읽음 (같은 포트의 장비는 차례로)<br>&nbsp;· TCP: 한 번 읽는 데 걸린 시간 × 1.3만큼 쉰 뒤 다시 읽음 (최소 0.5초)<br><b>수동</b>: 100ms – 3,600,000ms (1시간)<br>&nbsp;· 읽기 시작부터 다음 읽기 시작까지의 간격 (RS-485·TCP 같음)<br>&nbsp;· 한 번 읽는 시간이 주기보다 길면 끝나는 즉시 다음 읽기 시작</td></tr>
   <tr><td class="k">응답 타임아웃</td><td>100 – 60,000ms</td></tr>
   <tr><td class="k">재시도 횟수</td><td>0 – 10회 (쓰기에 적용)</td></tr>
   <tr><td class="k">통신 경보</td><td>연속 3회 실패 시 경보 (램프 NG, 대시보드 경보)</td></tr>
@@ -323,7 +323,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
 </table>
 
 <!-- ===================== 5 ===================== -->
-<h2>5. 지원 프로토콜</h2>
+<h2 style="break-before:page">5. 지원 프로토콜</h2>
 
 <h3>5.1 필드버스 (데이터 수집, SWR100이 마스터)</h3>
 <table>
@@ -331,10 +331,11 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td>Modbus RTU</td><td>RS-485</td><td rowspan="3">읽기 FC01(Coil), FC02(Discrete Input), FC03(Holding), FC04(Input)<br>쓰기 FC05, FC06, FC15, FC16<br>연속된 주소는 한 요청으로 묶어 읽음</td></tr>
   <tr><td>Modbus ASCII</td><td>RS-485</td></tr>
   <tr><td>Modbus TCP (클라이언트)</td><td>이더넷</td></tr>
-  <tr><td>PC-Link (삼원테크)</td><td>RS-485</td><td>워드 레지스터 읽기·쓰기 (비트 읽기·쓰기 없음)</td></tr>
-  <tr><td>PC-Link SUM (삼원테크)</td><td>이더넷(TCP)</td><td>연속 읽기(RSD)·연속 쓰기(WSD)</td></tr>
+  <tr><td>PC-Link (삼원테크)</td><td>RS-485</td><td rowspan="2">연속 읽기(RSD)·연속 쓰기(WSD), 워드 레지스터만 (비트 읽기·쓰기 없음)<br>한 요청 최대 64워드<br>PC-Link SUM은 프레임 끝에 체크섬 2자리 추가</td></tr>
+  <tr><td>PC-Link SUM (삼원테크)</td><td>RS-485, 이더넷(TCP)</td></tr>
 </table>
 <ul>
+  <li>삼원테크 장비 주소: 레지스터 표의 주소 = PC-Link D 번호<br>Modbus로 읽을 때는 표의 주소 − 1 사용 (예: D0001 → Modbus 주소 0)<br>같은 장비를 Modbus에서 PC-Link로 바꾸면 등록한 레지스터 주소를 모두 +1 해야 함</li>
   <li>TCP 장비는 장비마다 따로 동시에 읽음</li>
   <li>첫 요청에 응답이 없는 장비는 그 주기의 나머지 요청 생략 (다른 장비 대기 방지)</li>
   <li>값 쓰기: 큐에 넣었다가 다음 폴링 주기에 순서대로 전송<br>장비의 재시도 횟수만큼 재전송<br>폴링 정지 중에는 쓰기 거부</li>
@@ -481,6 +482,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <li>RS-485 1포트, 한 버스에 마스터 하나</li>
   <li>Modbus TCP 서버는 Holding Register만 제공, 여러 워드 레지스터는 첫 워드만 처리</li>
   <li>PC-Link는 비트 읽기·쓰기 없음</li>
+  <li>TCP는 PC-Link SUM만 지원 (SUM 없는 PC-Link는 RS-485 전용)</li>
   <li>트렌드 기록도 여러 워드 레지스터는 첫 워드만 기록</li>
   <li>펌웨어 업데이트는 서명·모델 검사·되돌리기 없음 (사용자 결정)<br>커널·OS 변경은 재플래시</li>
 </ul>
