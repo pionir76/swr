@@ -47,8 +47,8 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리)</td></tr>
-      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리)</td></tr>
+      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04)</td></tr>
       <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
     </table>
@@ -57,7 +57,8 @@
     <div class="box legend">
       <b>표시</b><br>
       <span><span class="tag tbd">확인 필요</span> 자료가 없거나 측정·결정이 남은 값</span><br>
-      표시가 없는 값은 지금의 장치와 코드에서 확인한 값입니다. 미결 사항과 완료 항목은 11장에 모았습니다.
+      표시가 없는 값은 현재 장치와 코드에서 확인한 값<br>
+      미결 사항과 완료 항목은 11장에 정리
     </div>
     <div class="toc">
       <b>목차</b>
@@ -80,12 +81,12 @@
 
 <!-- ===================== 1 ===================== -->
 <h2>1. 제품 개요</h2>
-<p>SWR100은 현장 장비(온도조절기, PLC, 전력계 등)의 데이터를 RS-485와 이더넷으로 읽어 내부 레지스터 테이블에 모으고, 이를 <b>웹 화면</b>과 <b>Modbus TCP 서버</b>로 제공하는 통신 변환 게이트웨이입니다.</p>
+<p>현장 장비(온도조절기, PLC, 전력계 등)의 데이터를 RS-485와 이더넷으로 읽어 내부 레지스터 테이블에 모으고, <b>웹 화면</b>과 <b>Modbus TCP 서버</b>로 제공하는 통신 변환 게이트웨이.</p>
 <ul>
-  <li>현장 장비를 Modbus RTU·ASCII·TCP, PC-Link로 주기적으로 읽고(폴링) 값을 쓸 수 있습니다.</li>
-  <li>웹 브라우저로 실시간 값, 트렌드, 사용자 정의 화면(HMI)을 보고 장치를 설정합니다. 별도 프로그램이 필요 없습니다.</li>
-  <li>상위 시스템(SCADA, HMI)은 Modbus TCP로 수집된 값을 읽고 씁니다.</li>
-  <li>선택한 값을 트렌드 파일로 기록합니다(최대 16채널).</li>
+  <li>현장 장비를 Modbus RTU·ASCII·TCP, PC-Link로 주기적으로 읽음(폴링), 값 쓰기 가능</li>
+  <li>웹 브라우저로 실시간 값, 트렌드, 사용자 정의 화면(HMI) 조회와 장치 설정 (별도 프로그램 불필요)</li>
+  <li>상위 시스템(SCADA, HMI)이 Modbus TCP로 수집 값을 읽고 씀</li>
+  <li>선택한 값을 트렌드 파일로 기록 (최대 16채널)</li>
 </ul>
 <table>
   <tr><th style="width:22%">구간</th><th>연결</th></tr>
@@ -101,20 +102,20 @@
 <table>
   <tr><td class="k">CPU</td><td>NXP i.MX6ULL (ARM Cortex-A7 단일 코어, 최대 528MHz)</td></tr>
   <tr><td class="k">메모리</td><td>DRAM 512MB</td></tr>
-  <tr><td class="k">저장 장치</td><td>eMMC 8GB (eMMC 5.1, 8비트 HS200, 신호 전압 1.8V). 루트 파티션 약 7.0GB에 OS·DB·로그·트렌드 파일이 함께 있음</td></tr>
-  <tr><td class="k">이더넷</td><td>2포트, 서로 독립(스위칭 허브 아님). 10/100Mbps, PHY KSZ8081 ×2, RJ45</td></tr>
+  <tr><td class="k">저장 장치</td><td>eMMC 8GB (eMMC 5.1, 8비트 HS200, 신호 전압 1.8V)<br>루트 파티션 약 7.0GB에 OS·DB·로그·트렌드 파일 공존 (2.5)</td></tr>
+  <tr><td class="k">이더넷</td><td>2포트, 서로 독립(스위칭 허브 아님)<br>10/100Mbps, PHY KSZ8081 ×2, RJ45</td></tr>
   <tr><td class="k">RS-485</td><td>1포트 (UART2, <code>/dev/ttymxc1</code>, 방향 전환 RTS)</td></tr>
-  <tr><td class="k">디버그 콘솔</td><td>UART1 (<code>/dev/ttymxc0</code>, 115200bps). 내부 전용</td></tr>
-  <tr><td class="k">시계(RTC)</td><td>외부 RTC Ricoh RS5C372A, 코인셀 백업. 전원을 꺼도 시각 유지. NTP 동기 후 약 11분마다 RTC에 다시 씀</td></tr>
-  <tr><td class="k">워치독</td><td>SoC 내부 워치독. 시스템이 멈추면 약 60초 뒤 하드웨어 리셋</td></tr>
-  <tr><td class="k">전면 램프</td><td>4개(2×2). 그중 NG·OK 2개를 소프트웨어가 제어 (3장)</td></tr>
+  <tr><td class="k">디버그 콘솔</td><td>UART1 (<code>/dev/ttymxc0</code>, 115200bps), 내부 전용</td></tr>
+  <tr><td class="k">시계(RTC)</td><td>외부 RTC Ricoh RS5C372A, 코인셀 백업<br>전원 차단 중에도 시각 유지<br>NTP 동기 후 약 11분마다 RTC 갱신</td></tr>
+  <tr><td class="k">워치독</td><td>SoC 내부 워치독<br>시스템 정지 시 약 60초 뒤 하드웨어 리셋</td></tr>
+  <tr><td class="k">전면 램프</td><td>4개(2×2), 그중 NG·OK 2개를 소프트웨어가 제어 (3장)</td></tr>
   <tr><td class="k">리셋 스위치</td><td>1개, 10초 누르면 공장 초기화 (3장)</td></tr>
   <tr><td class="k">없는 것</td><td>SD 카드 슬롯, USB 호스트(USB OTG는 공장 플래싱 전용), 전원 버튼, 디스플레이, 무선</td></tr>
-  <tr><td class="k">부팅 시간</td><td>전원 투입 후 약 21초(OS), 웹 접속 가능까지 약 40초. 재부팅은 약 40초</td></tr>
+  <tr><td class="k">부팅 시간</td><td>전원 투입 후 OS 약 21초<br>웹 접속 가능까지 약 40초<br>재부팅 약 40초</td></tr>
 </table>
 
 <h3>2.2 전기·기구·환경 사양</h3>
-<p class="note">SWR100은 삼원테크 TLC990E와 같은 케이스와 전원부를 씁니다. 아래 값은 TLC990E 카탈로그 기준입니다.</p>
+<p class="note">SWR100은 삼원테크 TLC990E와 같은 케이스·전원부 사용. 아래 값은 TLC990E 카탈로그 기준.</p>
 <table>
   <tr><th style="width:30%">항목</th><th>값</th><th style="width:26%">비고</th></tr>
   <tr><td class="k">정격 전압</td><td>24V DC</td><td>TLC990E 기준</td></tr>
@@ -135,18 +136,68 @@
   <tr><td><b>서비스 포트</b> (service)</td><td>아래쪽 RJ45 (FEC2)</td><td>eth0</td><td>192.168.1.150/24<br>GW 없음</td><td>상위 Modbus 마스터, 유지보수 노트북</td></tr>
 </table>
 <ul>
-  <li>리눅스 이름은 커널이 장치를 찾는 순서로 붙어서 위아래와 반대입니다. 설정은 이름이 아니라 보드상 위치로 포트를 구분합니다.</li>
-  <li>두 포트는 <b>서로 다른 망</b>이어야 합니다. 같은 망이면 케이블을 다시 꽂을 때 다른 포트 통신이 약 1분 끊깁니다(2026-11-13 시험). ARP 설정으로 각 포트는 자기 주소에만 응답합니다.</li>
-  <li>MAC 주소가 기록돼 있지 않아 부팅할 때마다 바뀝니다. <span class="tag tbd">확인 필요</span> 양산 때 포트마다 MAC 2개를 기록해야 합니다.</li>
-  <li>주소는 관리자가 웹에서 바꿀 수 있습니다(6장).</li>
+  <li>리눅스 이름: 커널의 장치 검색 순서로 붙어 보드상 위치와 상하 반대<br>설정은 이름이 아닌 보드상 위치로 포트 구분</li>
+  <li>두 포트는 <b>서로 다른 망</b>으로 구성<br>같은 망이면 케이블 재연결 때 다른 포트 통신이 약 1분 끊김 (2026-11-13 시험)<br>ARP 설정으로 각 포트는 자기 주소에만 응답</li>
+  <li>MAC 주소 미기록 상태라 부팅마다 바뀜 <span class="tag tbd">확인 필요</span> 양산 때 포트마다 MAC 2개 기록 필요</li>
+  <li>주소는 관리자가 웹에서 변경 (6장)</li>
 </ul>
 
-<h3>2.4 RS-485</h3>
+<h3 style="break-before:page">2.4 RS-485</h3>
 <ul>
-  <li>통신 속도 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200bps. 데이터 7·8비트, 패리티 없음·짝수·홀수, 정지 비트 1·2. 기본값은 9600bps 8N1입니다.</li>
-  <li><b>한 버스에 마스터는 하나만</b> 둘 수 있습니다. 다른 SWR100을 같은 선에 물리면 응답이 깨집니다.</li>
-  <li>시리얼 장비는 작업 스레드 하나가 차례로 읽습니다(버스 충돌 방지). 포트를 열 수 없으면 5초마다 다시 엽니다.</li>
+  <li>통신 속도: 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200bps</li>
+  <li>데이터 비트: 7·8비트</li>
+  <li>패리티: 없음·짝수·홀수</li>
+  <li>정지 비트: 1·2</li>
+  <li>기본값: 9600bps 8N1</li>
+  <li><b>한 버스에 마스터는 하나만</b> 허용<br>다른 SWR100을 같은 선에 연결하면 응답이 깨짐</li>
+  <li>시리얼 장비는 작업 스레드 하나가 차례로 읽음 (버스 충돌 방지)<br>포트를 열 수 없으면 5초마다 재시도</li>
 </ul>
+
+<h3>2.5 저장 장치 (eMMC)</h3>
+<table>
+  <tr><td class="k">부품</td><td>Samsung eMMC 5.1, 8GB<br>장치 보고 이름 <code>8GTF4R</code>, 2024년 3월 제조<br>전체 품번 <b>추정</b> KLM8G1GETF-B041 <span class="tag tbd">확인 필요</span> 접미사는 소프트웨어로 알 수 없어 칩 마킹이나 BOM으로 확인</td></tr>
+  <tr><td class="k">온도 등급·셀 종류·쓰기 수명(TBW)·데이터 보존 기간</td><td><span class="tag tbd">확인 필요</span> 품번 확정 후 데이터시트로 확인</td></tr>
+  <tr><td class="k">버스</td><td>8비트 HS200(132MHz), 신호 전압 1.8V<br>실측 연속 읽기 약 84MB/s, 쓰기 약 28MB/s (이전 설정과 비교는 아래 표)<br>SoC가 HS400 미지원<br>HS200 검증 범위: 보드 1대, 상온, 단시간 <span class="tag tbd">확인 필요</span> 여러 보드·온도·장시간 시험 전</td></tr>
+  <tr><td class="k">하드웨어 영역</td><td>boot0 4MiB (U-Boot, 부팅 영역)<br>boot1 4MiB (미사용)<br>RPMB 512KiB (미사용)<br>사용자 영역 7.28GiB</td></tr>
+  <tr><td class="k">사용자 영역 파티션 (MBR)</td><td>p1: FAT32 25.6MiB, 커널·장치 트리(복구용 EVK 장치 트리 포함), 리눅스에서 마운트하지 않음<br>p2: ext4 7.25GiB, 루트, 첫 부팅에 eMMC 끝까지 자동 확장 (df 기준 7.0GB, 사용 약 252MB)<br>앞쪽 1KiB 위치에 U-Boot 사본 하나 더 있음 (파티션 밖)</td></tr>
+  <tr><td class="k">파일시스템</td><td>ext4 (<code>rw,relatime</code>), 저널 <code>data=ordered</code>, 커밋 5초 (모두 기본값)<br>OS·앱·설정·DB·트렌드 기록이 한 파티션에 있음</td></tr>
+  <tr><td class="k">eMMC에 쓰는 것</td><td>설정 (<code>/etc/swr</code>)<br>DB와 시스템 로그 DB (<code>/var/lib/swr</code>)<br>트렌드 기록 (<code>/trend_data</code>)<br>포트 주소 설정<br>업데이트 결과 (<code>/home/root/update</code>, 업데이트 때만)<br>ntpd drift, systemd random-seed (부팅·종료 때)</td></tr>
+  <tr><td class="k">RAM에만 두는 것 (재부팅하면 지워짐)</td><td><code>/var/log</code>(OS 저널 포함, 최대 64MB), <code>/var/tmp</code>, <code>/tmp</code>, <code>/run</code><br>swap 없음<br>웹의 시스템 로그는 eMMC의 DB에 있어 재부팅 뒤에도 유지</td></tr>
+  <tr><td class="k">정전 대책</td><td>ext4 저널과 쓰기 장벽(barrier)에 의존<br>eMMC 쓰기 캐시 켜짐 (커널이 저널 커밋 때 비움)<br>reliable write 켜짐 (부품 출고 값)<br>읽기 전용 루트, A/B 파티션, 데이터 파티션 분리 없음<br>설정 파일은 원자적 저장 (10장)<br><span class="tag tbd">확인 필요</span> 정전 반복 시험 미실시</td></tr>
+  <tr><td class="k">수명 상태 확인</td><td>장치에서 읽기 가능: <code>/sys/class/mmc_host/mmc1/mmc1:0001/life_time</code>, <code>pre_eol_info</code><br>life_time: 10% 단위 (0x01 = 0~10% 사용 … 0x0A = 90~100%, 0x0B = 초과)<br>pre_eol_info: 0x01 정상, 0x02 경고(예비 블록 80% 소모), 0x03 긴급<br>2026-12-04 개발 장치: life_time <code>0x01 0x01</code>, pre_eol_info <code>0x01</code>(정상)</td></tr>
+  <tr><td class="k">플래싱·부팅</td><td>JP1 열림(USB 다운로드) + uuu, <code>meta-swr/scripts/flash-emmc.sh</code><br><b>eMMC 전체를 덮어써 앱 데이터 삭제</b>, 현장 갱신은 웹 펌웨어 업데이트 (8.1)<br>부팅 핀 설정이 eMMC Fast Boot(boot0)라 새 eMMC는 플래싱 때 <code>mmc partconf 1 1 1 0</code>(0x48) 필요 (스크립트가 자동 처리)<br>부팅 퓨즈 미기록 (기록하면 플래싱 모드 진입 불가)<br>U-Boot 단독 갱신 절차 없음<br>신호 전압 1.8V 보드 전용 이미지, 3.3V로 남은 초기 보드는 저항을 옮긴 뒤 플래싱</td></tr>
+</table>
+
+<p><b>eMMC 버스 설정별 성능 (실측)</b></p>
+<table>
+  <tr><th>설정</th><th>신호 전압</th><th>클럭</th><th>연속 읽기</th><th>연속 쓰기</th><th>적용</th></tr>
+  <tr><td>4비트 DDR52</td><td>3.3V</td><td>52MHz</td><td>26MB/s</td><td>19.5MB/s</td><td>초기 정식 PCB (2026-11-23까지의 이미지)</td></tr>
+  <tr><td>8비트 DDR52</td><td>3.3V</td><td>52MHz</td><td>45MB/s</td><td>26MB/s</td><td>시험만 함 (3.3V에서 낼 수 있는 최대)</td></tr>
+  <tr><td><b>8비트 HS200</b></td><td>1.8V</td><td>132MHz</td><td><b>84MB/s</b></td><td><b>28MB/s</b></td><td>현재 (2026-11-24 이미지부터, meta-swr <code>30d3fbd</code>)</td></tr>
+</table>
+<ul>
+  <li>기존(4비트 DDR52) 대비 HS200: <b>읽기 약 3.2배</b>(26 → 84MB/s), <b>쓰기 약 1.4배</b>(19.5 → 28MB/s)</li>
+  <li>쓰기 향상이 작은 이유: 쓰기는 버스가 아닌 eMMC 내부 기록 속도가 한계<br>8비트 DDR52(26MB/s)와 HS200(28MB/s)이 거의 같음</li>
+  <li>부팅 시간 변화 없음 (약 21초, CPU 병목)</li>
+  <li>효과가 나는 작업: 큰 파일 읽기 (트렌드 파일 내려받기, 백업 압축, 펌웨어 업데이트 패키지 처리 등)<br>작은 DB 쓰기는 차이가 작을 것으로 추정 (미측정)</li>
+  <li>HS200 조건: eMMC 신호 전압 1.8V (하드웨어팀이 저항 위치를 옮겨 3.3V → 1.8V로 변경, 양산은 1.8V로 통일)<br>SoC 제약으로 클럭 132MHz (i.MX6ULL 에라타 ERR010450: 1.8V에서 150MHz 이하, HS400 미지원)</li>
+</ul>
+<p class="note"><b>측정 조건</b><br>
+장치: SWR 정식 PCB 1대, eMMC 8GTF4R, 상온. 4비트·8비트 DDR52는 2026-11-23(3.3V 상태), HS200은 2026-11-24(같은 보드를 1.8V로 수정한 뒤)<br>
+읽기: <code>dd if=/dev/mmcblk1 of=/dev/null bs=1M count=128 iflag=direct</code> 3회 (캐시를 거치지 않는 원시 장치 읽기)<br>
+쓰기: <code>dd if=/dev/zero of=&lt;루트 파일&gt; bs=1M count=64 conv=fsync</code> 2회 (ext4 위, fsync 포함)<br>
+HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB/s (표는 플래싱한 이미지 기준)<br>
+무결성: HS200에서 1GB 반복 읽기 체크섬 일치, 쓰고 다시 읽기 일치, 커널 eMMC 오류 0건<br>
+한계: 보드 1대·상온·단시간 측정, 보증값이 아닌 실측 참고값 (미결 #14와 같은 범위)</p>
+<div class="box">
+  <b>쓰기량과 수명 (추정)</b>
+  <ul>
+    <li>측정 (2026-12-04, 개발 장치, 트렌드 1초 주기 기록 중): eMMC 쓰기 약 1.0KB/s (2분 측정), 19시간 40분 평균 하루 약 80MB<br>계산 기준: <b>하루 약 90MB, 1년 약 33GB</b></li>
+    <li>트렌드 데이터 자체는 하루 2.7MB, 실제 쓰기는 약 30배<br>파일시스템이 5초마다 저널과 4KB 블록을 다시 쓰기 때문으로 추정</li>
+    <li>데이터시트 수명 미확인<br>가정: 셀 쓰기 횟수 500~3,000회, eMMC 내부 쓰기 증폭 2~4배 → 쓸 수 있는 양 약 1~12TB<br><b>가장 나쁜 가정에서도 약 30년</b></li>
+    <li>실제 상태는 위의 life_time·pre_eol_info로 확인</li>
+  </ul>
+</div>
 
 <!-- ===================== 3 ===================== -->
 <h2>3. 전면 램프와 리셋 스위치</h2>
@@ -168,24 +219,25 @@
 <h3>3.2 NG·OK 상태표</h3>
 <table>
   <tr><th>상태</th><th>NG</th><th>OK</th></tr>
-  <tr><td>앱 시작</td><td colspan="2">같이 3번 깜빡임(0.3초 간격)</td></tr>
+  <tr><td>앱 시작</td><td colspan="2">같이 3번 깜빡임 (0.3초 간격)</td></tr>
   <tr><td>폴링 중, 사용 중인 장비가 모두 정상</td><td>꺼짐</td><td><b>켜짐</b></td></tr>
   <tr><td>폴링 중, 통신 경보 장비가 하나라도 있음 (연속 3회 실패)</td><td><b>켜짐</b></td><td>꺼짐</td></tr>
   <tr><td>폴링 정지 (사용 중인 장비가 없을 때 포함), 앱이 실행 중이 아님</td><td>꺼짐</td><td>꺼짐</td></tr>
   <tr><td>상위 Modbus 마스터의 요청에 응답</td><td>–</td><td>0.2초 반전 (0.5초에 한 번까지)</td></tr>
-  <tr><td>리셋 스위치로 공장 초기화 시작</td><td colspan="2">같이 3번 빠르게 깜빡임(0.2초 간격) 뒤 둘 다 꺼짐 → 재부팅</td></tr>
+  <tr><td>리셋 스위치로 공장 초기화 시작</td><td colspan="2">같이 3번 빠르게 깜빡임 (0.2초 간격) 뒤 둘 다 꺼짐 → 재부팅</td></tr>
 </table>
 <ul>
-  <li>사용 안 함으로 둔 장비는 판단에서 뺍니다. 경보 장비가 한 번 성공하면 바로 정상으로 돌아갑니다.</li>
-  <li>상태는 0.5초마다 다시 봅니다.</li>
+  <li>사용 안 함으로 둔 장비는 판단에서 제외</li>
+  <li>경보 장비가 한 번 성공하면 즉시 정상으로 복귀</li>
+  <li>상태 확인 주기: 0.5초</li>
 </ul>
 
 <h3>3.3 리셋 스위치</h3>
 <ul>
-  <li>입력 gpio50, 평소 High(47kΩ 풀업), 누르면 Low.</li>
-  <li><b>10초 동안 누르고 있으면</b> 공장 초기화를 합니다. 누르는 동안에는 램프 변화가 없고, 10초 전에 떼면 아무 일도 없습니다.</li>
-  <li>떼어진 것을 한 번 본 뒤부터 셉니다. 앱이 시작할 때 이미 눌려 있거나 스위치가 눌린 채 고장 나면 동작하지 않습니다.</li>
-  <li>초기화가 끝나면 약 15초 안에 장치가 재부팅합니다. 초기화에 실패하면 아무것도 바꾸지 않고 폴링을 다시 시작하며 시스템 로그에 오류를 남깁니다.</li>
+  <li>입력: gpio50, 평소 High (47kΩ 풀업), 누르면 Low</li>
+  <li><b>10초 동안 누르고 있으면</b> 공장 초기화<br>누르는 동안 램프 변화 없음<br>10초 전에 떼면 동작 없음</li>
+  <li>스위치가 떨어진 상태를 한 번 확인한 뒤부터 계수<br>앱 시작 때 이미 눌려 있거나 눌린 채 고장 나면 동작하지 않음</li>
+  <li>초기화가 끝나면 약 15초 안에 재부팅<br>초기화 실패 시 아무것도 바꾸지 않고 폴링을 다시 시작, 시스템 로그에 오류 기록</li>
 </ul>
 
 <h3>3.4 공장 초기화 (웹과 리셋 스위치 공통)</h3>
@@ -200,9 +252,9 @@
   <tr><td>7</td><td>OS 시간대 Asia/Seoul, NTP 켬으로 되돌린 뒤 재부팅</td></tr>
 </table>
 <ul>
-  <li>1·2단계가 실패하면 설정 파일을 원래대로 되돌리고 아무것도 바꾸지 않습니다.</li>
-  <li>웹에서는 관리자만 할 수 있고, 폴링을 먼저 멈춰야 합니다. 리셋 스위치는 폴링을 직접 멈춥니다.</li>
-  <li>다시 접속되기까지 약 1분 걸립니다. 공장 초기화 직후에는 장비가 없으므로 폴링이 정지 상태입니다.</li>
+  <li>1·2단계 실패 시 설정 파일을 원래대로 되돌리고 아무것도 바꾸지 않음</li>
+  <li>웹: 관리자만 가능, 폴링을 먼저 정지해야 함<br>리셋 스위치: 폴링을 직접 정지</li>
+  <li>다시 접속까지 약 1분<br>초기화 직후에는 장비가 없어 폴링 정지 상태</li>
 </ul>
 
 <!-- ===================== 4 ===================== -->
@@ -212,25 +264,25 @@
 <table>
   <tr><th style="width:34%">항목</th><th>값</th></tr>
   <tr><td class="k">최대 장비 수</td><td>20대 (RS-485 장비와 TCP 장비 합계)</td></tr>
-  <tr><td class="k">장비당 최대 레지스터 수</td><td>100개. 여러 워드짜리 레지스터도 1개로 셈. 넘으면 추가 거부(409), 그런 장비가 든 백업은 복원 거부<br><span class="note">처음 50개로 정했으나 실제 장비 TEMI2KMF가 90개를 써서 100개로 변경(2026-12-02)</span></td></tr>
+  <tr><td class="k">장비당 최대 레지스터 수</td><td>100개 (여러 워드짜리 레지스터도 1개로 셈)<br>초과 시 추가 거부(409), 그런 장비가 든 백업은 복원 거부<br><span class="note">처음 50개로 정했으나 실제 장비 TEMI2KMF가 90개를 사용해 100개로 변경 (2026-12-02)</span></td></tr>
   <tr><td class="k">전체 최대 레지스터 수</td><td>2,000개 (20대 × 100개)</td></tr>
-  <tr><td class="k">국번(국 주소)</td><td>Modbus RTU·ASCII 1–247, Modbus TCP 유닛 ID 0–255, PC-Link 0–99</td></tr>
-  <tr><td class="k">읽기 주기</td><td>100ms – 3,600,000ms (1시간), 장비마다</td></tr>
+  <tr><td class="k">국번(국 주소)</td><td>Modbus RTU·ASCII 1–247<br>Modbus TCP 유닛 ID 0–255<br>PC-Link 0–99</td></tr>
+  <tr><td class="k">읽기 주기 (장비마다)</td><td>장비의 등록 레지스터 전체를 한 번 읽는 주기 (요청 하나의 간격이 아님)<br>한 주기 안에서 주소가 이어진 레지스터는 요청 하나로 묶고(최대 125워드), 묶인 요청은 연달아 전송<br><b>자동 (기본값)</b>: 주기 입력 없음<br>&nbsp;· RS-485: 쉬지 않고 연속으로 읽음 (같은 포트의 장비는 차례로)<br>&nbsp;· TCP: 한 번 읽는 데 걸린 시간 × 1.3만큼 쉰 뒤 다시 읽음 (최소 0.5초)<br><b>수동</b>: 100ms – 3,600,000ms (1시간)<br>&nbsp;· 읽기 시작부터 다음 읽기 시작까지의 간격 (RS-485·TCP 같음)<br>&nbsp;· 한 번 읽는 시간이 주기보다 길면 끝나는 즉시 다음 읽기 시작</td></tr>
   <tr><td class="k">응답 타임아웃</td><td>100 – 60,000ms</td></tr>
   <tr><td class="k">재시도 횟수</td><td>0 – 10회 (쓰기에 적용)</td></tr>
-  <tr><td class="k">통신 경보</td><td>연속 3회 실패하면 경보 (램프 NG, 대시보드 경보)</td></tr>
-  <tr><td class="k">레지스터 종류</td><td>Coil, Discrete Input, Input Register, Holding Register. 길이 1–4워드, 워드 순서 big/little</td></tr>
-  <tr><td class="k">통합 주소</td><td>자동 배정 1–4999, 수동 지정 5000–65534. Modbus TCP 서버의 주소로 그대로 쓰임</td></tr>
-  <tr><td class="k">값 처리</td><td>서버는 원본(raw) 워드만 저장·제공하고, 배율·부호 해석은 웹 화면이 함</td></tr>
-  <tr><td class="k">수집 성능</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개에서 한 주기 시간은 아직 측정하지 않음</td></tr>
+  <tr><td class="k">통신 경보</td><td>연속 3회 실패 시 경보 (램프 NG, 대시보드 경보)</td></tr>
+  <tr><td class="k">레지스터 종류</td><td>Coil, Discrete Input, Input Register, Holding Register<br>길이 1–4워드, 워드 순서 big/little</td></tr>
+  <tr><td class="k">통합 주소</td><td>자동 배정 1–4999, 수동 지정 5000–65534<br>Modbus TCP 서버의 주소로 그대로 사용</td></tr>
+  <tr><td class="k">값 처리</td><td>서버는 원본(raw) 워드만 저장·제공<br>배율·부호 해석은 웹 화면이 담당</td></tr>
+  <tr><td class="k">수집 성능</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개에서 한 주기 시간 미측정</td></tr>
 </table>
 
 <h3>4.2 동시 접속</h3>
 <table>
   <tr><th style="width:34%">항목</th><th>값</th></tr>
-  <tr><td class="k">웹 동시 로그인</td><td><b>4개</b> (같은 계정의 여러 로그인도 각각 셈)<br>5번째 로그인이 오면 가장 오래 요청이 없던 세션을 끊고 받아들입니다. 끊긴 화면은 "다른 로그인으로 끊김"을 안내받습니다.</td></tr>
-  <tr><td class="k">세션 타임아웃 (자동 로그아웃)</td><td>관리자가 보안 정책에서 설정. <b>기본값 "적용 안 함"(0)</b>: 화면을 띄워 둔 동안 로그아웃되지 않습니다.<br>1–1440분을 고르면 그 시간 동안 요청이 없을 때 로그아웃합니다. 새 로그인 때는 만료된 세션을 먼저 정리합니다.</td></tr>
-  <tr><td class="k">Modbus TCP 서버 동시 연결</td><td><b>4개</b>. 5번째 연결은 바로 끊음(시스템 로그 WARN, 1분에 한 번까지)<br>연결을 닫지 못하고 사라진 마스터는 TCP keepalive로 약 90초 뒤 정리</td></tr>
+  <tr><td class="k">웹 동시 로그인</td><td><b>4개</b> (같은 계정의 여러 로그인도 각각 셈)<br>5번째 로그인 시 가장 오래 요청이 없던 세션을 끊고 수락<br>끊긴 화면에 "다른 로그인으로 끊김" 안내</td></tr>
+  <tr><td class="k">세션 타임아웃 (자동 로그아웃)</td><td>관리자가 보안 정책에서 설정<br><b>기본값 "적용 안 함"(0)</b>: 화면을 띄워 둔 동안 로그아웃 없음<br>1–1440분 설정 시 그 시간 동안 요청이 없으면 로그아웃<br>새 로그인 때 만료 세션 먼저 정리</td></tr>
+  <tr><td class="k">Modbus TCP 서버 동시 연결</td><td><b>4개</b><br>5번째 연결은 즉시 끊음 (시스템 로그 WARN, 1분에 한 번까지)<br>연결을 닫지 못하고 사라진 마스터는 TCP keepalive로 약 90초 뒤 정리</td></tr>
 </table>
 
 <h3>4.3 트렌드 기록</h3>
@@ -238,20 +290,21 @@
   <tr><th style="width:34%">항목</th><th>값</th></tr>
   <tr><td class="k">채널 수</td><td>최대 16채널</td></tr>
   <tr><td class="k">기록 주기</td><td>1, 5, 10, 30, 60초</td></tr>
-  <tr><td class="k">파일</td><td><code>/trend_data/yyMMdd_HHmmss.tnd</code>, 파일당 최대 4GB(넘으면 새 파일)</td></tr>
-  <tr><td class="k">기록 크기</td><td>한 번에 32바이트(16채널 고정, 채널 수와 무관). 1KB 블록에 31개</td></tr>
-  <tr><td class="k">값이 없을 때</td><td>구분 값 기록(0xFFFF / 0x8000). 여러 워드 레지스터는 첫 워드만 기록</td></tr>
+  <tr><td class="k">파일</td><td><code>/trend_data/yyMMdd_HHmmss.tnd</code><br>파일당 최대 4GB (넘으면 새 파일)</td></tr>
+  <tr><td class="k">기록 크기</td><td>한 번에 32바이트 (16채널 고정, 채널 수와 무관)<br>1KB 블록에 31개</td></tr>
+  <tr><td class="k">값이 없을 때</td><td>구분 값 기록 (0xFFFF / 0x8000)<br>여러 워드 레지스터는 첫 워드만 기록</td></tr>
   <tr><td class="k">공간 관리</td><td>남은 공간이 전체의 10% 미만이면 오래된 파일부터 자동 삭제</td></tr>
-  <tr><td class="k">재시작</td><td>재부팅·재시작 뒤 녹화를 이어 감</td></tr>
+  <tr><td class="k">재시작</td><td>재부팅·재시작 뒤 녹화 이어 감</td></tr>
   <tr><td class="k">조회</td><td>한 번에 최대 50,000건</td></tr>
 </table>
 <div class="box">
   <b>1초 주기·16채널 기준 저장 기간: 약 5년 7개월</b>
   <ul>
     <li>하루 86,400건 → 약 2.72MB/일, 약 0.97GB/년</li>
-    <li>트렌드에 쓸 수 있는 공간: 남은 공간 6.19GB − 보존 공간(전체 7.0GB의 10%) ≈ 5.48GB (개발 장치 실측, 2026-12-02)</li>
-    <li>5.48GB ÷ 0.97GB/년 ≈ <b>5.65년</b>. 그 뒤로는 가장 오래된 파일을 지우며 최근 약 5.6년치를 유지합니다.</li>
-    <li>주기별: 5초 약 28년, 10초 이상은 장치 수명보다 깁니다. 채널을 적게 써도 기록 크기는 같습니다.</li>
+    <li>트렌드 사용 가능 공간: 남은 공간 6.19GB − 보존 공간(전체 7.0GB의 10%) ≈ 5.48GB (개발 장치 실측, 2026-12-02)</li>
+    <li>5.48GB ÷ 0.97GB/년 ≈ <b>5.65년</b><br>이후 가장 오래된 파일부터 지우며 최근 약 5.6년치 유지</li>
+    <li>주기별: 5초 약 28년, 10초 이상은 장치 수명보다 김</li>
+    <li>사용 채널 수와 관계없이 기록 크기 동일</li>
   </ul>
 </div>
 
@@ -259,13 +312,13 @@
 <table>
   <tr><td class="k">태그</td><td>최대 1,000개 (레지스터 태그, 계산 태그, 설정 태그)</td></tr>
   <tr><td class="k">화면</td><td>최대 50개, 화면당 내용 256KB, 제목 64자</td></tr>
-  <tr><td class="k">계산식</td><td>식 하나에 노드 64개, 참조 태그 32개, 식 연결 깊이 8, 소수점 6자리</td></tr>
+  <tr><td class="k">계산식</td><td>식 하나에 노드 64개, 참조 태그 32개<br>식 연결 깊이 8, 소수점 6자리</td></tr>
   <tr><td class="k">화면 갱신 주기</td><td>0.5 – 10초 (기본 1초)</td></tr>
 </table>
 
 <h3>4.5 로그와 이력</h3>
 <table>
-  <tr><td class="k">시스템 로그</td><td>최근 10,000건 (SQLite). 수준 INFO·WARN·ERROR</td></tr>
+  <tr><td class="k">시스템 로그</td><td>최근 10,000건 (SQLite)<br>수준 INFO·WARN·ERROR</td></tr>
   <tr><td class="k">로그인 이력</td><td>최근 5,000건</td></tr>
 </table>
 
@@ -282,38 +335,39 @@
   <tr><td>PC-Link SUM (삼원테크)</td><td>이더넷(TCP)</td><td>연속 읽기(RSD)·연속 쓰기(WSD)</td></tr>
 </table>
 <ul>
-  <li>TCP 장비는 장비마다 따로 동시에 읽습니다.</li>
-  <li>첫 요청에 응답이 없는 장비는 그 주기의 나머지 요청을 보내지 않습니다(다른 장비가 기다리지 않게).</li>
-  <li>값 쓰기는 큐에 넣었다가 다음 폴링 주기에 순서대로 보내고, 장비의 재시도 횟수만큼 다시 보냅니다. 폴링이 멈춰 있으면 쓰기를 거부합니다.</li>
+  <li>TCP 장비는 장비마다 따로 동시에 읽음</li>
+  <li>첫 요청에 응답이 없는 장비는 그 주기의 나머지 요청 생략 (다른 장비 대기 방지)</li>
+  <li>값 쓰기: 큐에 넣었다가 다음 폴링 주기에 순서대로 전송<br>장비의 재시도 횟수만큼 재전송<br>폴링 정지 중에는 쓰기 거부</li>
 </ul>
 
 <h3>5.2 외부 서비스 (SWR100이 서버)</h3>
 <table>
   <tr><th>서비스</th><th>포트</th><th>내용</th></tr>
-  <tr><td>Modbus TCP 서버</td><td>TCP 502 (설정 가능), 국번 1 (설정 가능)</td><td>설정으로 켬(기본 꺼짐). Holding Register 주소 = 통합 주소(0–65534). 읽기 FC03, 쓰기 FC06·FC16. 쓰기는 실제 장비로 전달. 여러 워드 레지스터는 첫 워드만. 레지스터를 바꿔도 재시작 불필요</td></tr>
-  <tr><td>웹 UI</td><td>HTTP 80 (lighttpd)</td><td>정적 화면 + <code>/api</code>를 앱으로 전달. 요청 크기 최대 64MB(펌웨어 업데이트 파일)</td></tr>
-  <tr><td>REST API</td><td>HTTP 8080</td><td>웹 화면이 쓰는 API. 직접 접속도 가능</td></tr>
-  <tr><td>SSH</td><td>TCP 22</td><td>유지보수용. 양산에도 열어 둠 (7.3 참고)</td></tr>
-  <tr><td>LLMNR</td><td>5355</td><td>OS 이름 해석 서비스(systemd-resolved). 양산에도 그대로 둠</td></tr>
-  <tr><td>NTP</td><td>(클라이언트)</td><td>시각 동기. 기본 서버 pool.ntp.org</td></tr>
+  <tr><td>Modbus TCP 서버</td><td>TCP 502 (설정 가능)<br>국번 1 (설정 가능)</td><td>설정으로 켬 (기본 꺼짐)<br>Holding Register 주소 = 통합 주소 (0–65534)<br>읽기 FC03, 쓰기 FC06·FC16 (쓰기는 실제 장비로 전달)<br>여러 워드 레지스터는 첫 워드만<br>레지스터 변경 시 재시작 불필요</td></tr>
+  <tr><td>웹 UI</td><td>HTTP 80 (lighttpd)</td><td>정적 화면 + <code>/api</code>를 앱으로 전달<br>요청 크기 최대 64MB (펌웨어 업데이트 파일)</td></tr>
+  <tr><td>REST API</td><td>HTTP 8080</td><td>웹 화면이 쓰는 API, 직접 접속도 가능</td></tr>
+  <tr><td>SSH</td><td>TCP 22</td><td>유지보수용, 양산에도 열어 둠 (7.3)</td></tr>
+  <tr><td>LLMNR</td><td>5355</td><td>OS 이름 해석 서비스 (systemd-resolved), 양산에도 유지</td></tr>
+  <tr><td>NTP</td><td>(클라이언트)</td><td>시각 동기, 기본 서버 pool.ntp.org</td></tr>
 </table>
 <ul>
-  <li><b>HTTPS는 지원하지 않습니다</b> (사양 확정). 웹과 API는 평문 HTTP입니다.</li>
+  <li><b>HTTPS 미지원</b> (사양 확정)<br>웹과 API는 평문 HTTP</li>
 </ul>
 
 <!-- ===================== 6 ===================== -->
 <h2>6. 네트워크</h2>
 <ul>
-  <li>두 포트의 고정 IPv4 주소(주소, 서브넷 프리픽스 8–30, 게이트웨이, DNS 최대 2개)를 관리자가 웹에서 바꿀 수 있습니다. <b>DHCP는 지원하지 않습니다.</b></li>
-  <li>저장하면 약 2초 뒤 장치가 <b>재부팅</b>해서 적용합니다(약 40초). 그동안 폴링·Modbus 서버·트렌드가 멈췄다가 이어집니다.</li>
-  <li>규칙: 두 포트의 대역이 겹치면 안 되고, 게이트웨이(기본 경로)는 한 포트에만 둘 수 있습니다. 0.x, 127.x, 169.254.x, 224 이상, 망 주소·브로드캐스트 주소는 쓸 수 없습니다.</li>
-  <li>한 포트 주소를 잘못 넣어도 다른 포트로 접속해 고칠 수 있습니다. 두 포트 모두 접속할 수 없으면 리셋 스위치(공장 초기화)로 기본 주소로 돌아옵니다.</li>
-  <li>포트 주소는 백업·복원에 들어가지 않습니다(다른 장치의 백업을 복원해도 주소가 겹치지 않게).</li>
-  <li>저장 위치: <code>/etc/systemd/network/05-swr-field.network</code>, <code>05-swr-service.network</code>. 이 파일이 없으면 이미지 기본값을 씁니다.</li>
+  <li>두 포트의 고정 IPv4 설정을 관리자가 웹에서 변경: 주소, 서브넷 프리픽스 8–30, 게이트웨이, DNS 최대 2개</li>
+  <li><b>DHCP 미지원</b></li>
+  <li>저장하면 약 2초 뒤 <b>재부팅</b>으로 적용 (약 40초)<br>그동안 폴링·Modbus 서버·트렌드가 멈췄다가 이어짐</li>
+  <li>규칙<br>두 포트의 대역 중복 불가<br>게이트웨이(기본 경로)는 한 포트에만 설정 가능<br>사용 불가 주소: 0.x, 127.x, 169.254.x, 224 이상, 망 주소·브로드캐스트 주소</li>
+  <li>한 포트 주소를 잘못 넣어도 다른 포트로 접속해 수정 가능<br>두 포트 모두 접속할 수 없으면 리셋 스위치(공장 초기화)로 기본 주소 복귀</li>
+  <li>포트 주소는 백업·복원 대상 아님 (다른 장치의 백업을 복원해도 주소가 겹치지 않게)</li>
+  <li>저장 위치: <code>/etc/systemd/network/05-swr-field.network</code>, <code>05-swr-service.network</code><br>파일이 없으면 이미지 기본값 사용</li>
 </ul>
 
 <!-- ===================== 7 ===================== -->
-<h2>7. 사용자와 보안</h2>
+<h2 style="break-before:page">7. 사용자와 보안</h2>
 
 <h3>7.1 사용자 등급과 권한</h3>
 <table>
@@ -332,53 +386,57 @@
 
 <h3>7.2 계정과 로그인</h3>
 <ul>
-  <li>기본 계정 <code>admin</code> / <code>admin</code>. admin은 삭제·비활성화할 수 없고, 로그인 실패로 잠기지 않습니다. 공장 초기화하면 비밀번호가 <code>admin</code>으로 돌아갑니다.</li>
-  <li>비밀번호는 PBKDF2-SHA256(솔트 포함)으로 저장합니다. 최소 길이 기본 8자(4–32자 설정).</li>
-  <li>로그인 실패 기본 5회(1–20회 설정)면 계정을 잠급니다.</li>
-  <li>세션 타임아웃 기본값은 "적용 안 함"이며, 동시 로그인은 4개까지입니다(4.2).</li>
-  <li>권한이 없는 요청은 서버가 403으로 거부합니다.</li>
+  <li>기본 계정: <code>admin</code> / <code>admin</code></li>
+  <li>admin은 삭제·비활성화 불가, 로그인 실패로 잠기지 않음<br>공장 초기화 시 비밀번호가 <code>admin</code>으로 복귀</li>
+  <li>비밀번호 저장: PBKDF2-SHA256 (솔트 포함)<br>최소 길이 기본 8자 (4–32자 설정)</li>
+  <li>로그인 실패 기본 5회 (1–20회 설정) 시 계정 잠금</li>
+  <li>세션 타임아웃 기본값 "적용 안 함", 동시 로그인 4개까지 (4.2)</li>
+  <li>권한이 없는 요청은 서버가 403으로 거부</li>
 </ul>
 
 <h3>7.3 보안 관련 현재 상태</h3>
 <table>
   <tr><th style="width:30%">항목</th><th>현재 상태</th></tr>
-  <tr><td class="k">웹·API 암호화</td><td>없음 (HTTP). HTTPS 미지원은 사양으로 확정</td></tr>
-  <tr><td class="k">SSH</td><td>열려 있음 (사양으로 확정). <b>root 비밀번호 로그인이 허용</b>(<code>PermitRootLogin yes</code>)되어 있고, <code>PermitEmptyPasswords yes</code>도 켜져 있음 <span class="tag tbd">확인 필요</span> OS 이미지(meta-swr) 설정. 양산 전 검토 권장</td></tr>
-  <tr><td class="k">REST API 직접 접속</td><td>8080 포트는 모든 주소에서 받음. 인증(로그인 토큰)이 있어야 대부분의 API를 쓸 수 있음</td></tr>
+  <tr><td class="k">웹·API 암호화</td><td>없음 (HTTP)<br>HTTPS 미지원은 사양으로 확정</td></tr>
+  <tr><td class="k">SSH</td><td>열려 있음 (사양으로 확정)<br><b>root 비밀번호 로그인 허용</b> (<code>PermitRootLogin yes</code>), <code>PermitEmptyPasswords yes</code>도 켜져 있음<br><span class="tag tbd">확인 필요</span> OS 이미지(meta-swr) 설정, 양산 전 검토 권장</td></tr>
+  <tr><td class="k">REST API 직접 접속</td><td>8080 포트는 모든 주소에서 수신<br>대부분의 API는 인증(로그인 토큰) 필요</td></tr>
 </table>
 
 <!-- ===================== 8 ===================== -->
 <h2>8. 유지보수</h2>
 <table>
   <tr><th style="width:24%">기능</th><th>내용</th></tr>
-  <tr><td class="k">백업</td><td>ZIP 파일 하나: 설정(트렌드 설정 포함), 장비, 레지스터, 사용자, HMI. 포트 주소·트렌드 기록 파일·로그는 들어가지 않음</td></tr>
-  <tr><td class="k">복원</td><td>항목을 골라서 복원, 적용 전에 검증. 장비와 레지스터는 함께만 복원. 백업 형식 버전이 같아야 함. 장비 수가 최대(20대)를 넘는 백업은 거부</td></tr>
-  <tr><td class="k">공장 초기화</td><td>3.4 참고. 모든 데이터를 지우고 재부팅</td></tr>
-  <tr><td class="k">설정 초기화</td><td>설정 파일의 RS-485, 호스트 이름·NTP 서버, Modbus 서버, 트렌드 설정만 기본값으로. DB는 그대로. 녹화 중이면 녹화를 멈춤. 재시작 뒤 적용</td></tr>
+  <tr><td class="k">백업</td><td>ZIP 파일 하나: 설정(트렌드 설정 포함), 장비, 레지스터, 사용자, HMI<br>포트 주소·트렌드 기록 파일·로그는 제외</td></tr>
+  <tr><td class="k">복원</td><td>항목을 골라서 복원, 적용 전 검증<br>장비와 레지스터는 함께만 복원<br>백업 형식 버전이 같아야 함<br>장비 수가 최대(20대)를 넘는 백업은 거부</td></tr>
+  <tr><td class="k">공장 초기화</td><td>모든 데이터를 지우고 재부팅 (3.4)</td></tr>
+  <tr><td class="k">설정 초기화</td><td>설정 파일의 RS-485, 호스트 이름·NTP 서버, Modbus 서버, 트렌드 설정만 기본값으로<br>DB는 유지<br>녹화 중이면 녹화 정지<br>재시작 뒤 적용</td></tr>
   <tr><td class="k">시스템 재시작</td><td>앱만 다시 시작 (관리자)</td></tr>
   <tr><td class="k">시각</td><td>NTP 사용·수동 시각 설정, 시간대(기본 Asia/Seoul), RTC 유지</td></tr>
-  <tr><td class="k">상태 확인</td><td>CPU·메모리·디스크·온도, 포트 링크·속도·주소, 빌드 정보(커밋·빌드 시각)</td></tr>
-  <tr><td class="k">펌웨어 업데이트</td><td>웹에서 업데이트 파일(<code>.hex</code>)을 올려 적용 (8.1). 관리자만</td></tr>
+  <tr><td class="k">상태 확인</td><td>CPU·메모리·디스크·온도<br>포트 링크·속도·주소<br>빌드 정보 (커밋·빌드 시각)</td></tr>
+  <tr><td class="k">펌웨어 업데이트</td><td>웹에서 업데이트 파일(<code>.hex</code>)을 올려 적용, 관리자만 (8.1)</td></tr>
 </table>
 
 <h3>8.1 펌웨어 업데이트 (2026-12-03)</h3>
-<p>기존 제품 TM2KMF-STD와 <b>같은 hex 업데이트 방식</b>이고, 경로와 파일 이름도 같습니다. 업데이트 파일은 회사가 직접 만들고 시험해서 배포하므로 서명·모델 검사·되돌리기는 두지 않았습니다(사용자 결정).</p>
+<ul>
+  <li>기존 제품 TM2KMF-STD와 <b>같은 hex 업데이트 방식</b>, 경로·파일 이름도 동일</li>
+  <li>업데이트 파일은 회사가 직접 만들고 시험해서 배포하므로 서명·모델 검사·되돌리기 없음 (사용자 결정)</li>
+</ul>
 <table>
   <tr><th style="width:8%">순서</th><th style="width:22%">담당</th><th>내용</th></tr>
-  <tr><td>1</td><td>웹 화면 (관리자)</td><td>설정 → 시스템 유지보수 → 시스템 업데이트에서 <code>.hex</code> 파일을 고르고 올림. 진행률 표시</td></tr>
-  <tr><td>2</td><td>swr</td><td>64MB 이하, 압축하지 않은 tar인지(zip·gzip 거부), 폴더 없는 평면인지, <code>firmware-rst.sh</code>가 있는지 확인한 뒤 <code>/etc/firmware/</code>에 풀고 파일 목록을 보여 줌</td></tr>
-  <tr><td>3</td><td>웹 화면 → swr</td><td>"적용(재부팅)"을 누르면 <code>/etc/firmware-rst.flg</code>에 1을 쓰고 약 2초 뒤 재부팅</td></tr>
-  <tr><td>4</td><td>OS 이미지 <code>swr-update.service</code></td><td>부팅 중 swr·웹서버보다 먼저 <code>firmware-rst.sh</code>를 root로 한 번 실행(10분 제한). 플래그를 0으로 돌리고 결과를 <code>/home/root/update/</code>에 기록</td></tr>
-  <tr><td>5</td><td>swr · 웹 화면</td><td>새 파일로 시작. 결과를 시스템 로그에 남기고, 다시 로그인하면 화면에 결과를 보여 줌. 적용이 끝난 파일은 지움</td></tr>
+  <tr><td>1</td><td>웹 화면 (관리자)</td><td>설정 → 시스템 유지보수 → 시스템 업데이트에서 <code>.hex</code> 파일을 골라 올림 (진행률 표시)</td></tr>
+  <tr><td>2</td><td>swr</td><td>검사: 64MB 이하, 압축하지 않은 tar(zip·gzip 거부), 폴더 없는 평면 구조, <code>firmware-rst.sh</code> 포함<br><code>/etc/firmware/</code>에 풀고 파일 목록 표시</td></tr>
+  <tr><td>3</td><td>웹 화면 → swr</td><td>"적용(재부팅)" 선택 시 <code>/etc/firmware-rst.flg</code>에 1을 쓰고 약 2초 뒤 재부팅</td></tr>
+  <tr><td>4</td><td>OS 이미지 <code>swr-update.service</code></td><td>부팅 중 swr·웹서버보다 먼저 <code>firmware-rst.sh</code>를 root로 한 번 실행 (10분 제한)<br>플래그를 0으로 되돌리고 결과를 <code>/home/root/update/</code>에 기록</td></tr>
+  <tr><td>5</td><td>swr · 웹 화면</td><td>새 파일로 시작<br>결과를 시스템 로그에 기록, 다시 로그인하면 화면에 결과 표시<br>적용이 끝난 파일은 삭제</td></tr>
 </table>
 <ul>
-  <li><b>업데이트 파일 만들기:</b> 바꿀 파일과 <code>firmware-rst.sh</code>(예: <code>set -ex</code> / <code>cp -f swr /usr/bin/swr</code> / <code>sync</code>)를 한 폴더에 두고 <code>tar -cf 이름.hex firmware-rst.sh 파일…</code>로 묶습니다. 압축하지 않습니다. 스크립트 줄 끝이 CRLF여도 됩니다.</li>
-  <li><b>결과 값:</b> <code>ok</code>, <code>fail</code>(명령 실패 또는 10분 초과), <code>rebooted</code>(스크립트가 재부팅), <code>interrupted</code>(실행 중 전원 차단 — 다시 실행하지 않으며 일부만 적용됐을 수 있음), <code>no-script</code>.</li>
-  <li><b>걸리는 시간:</b> 재부팅부터 다시 접속까지 약 40초 + 스크립트 실행 시간.</li>
-  <li><b>유지되는 것:</b> 업데이트가 덮어쓰지 않은 파일(설정, DB, 트렌드 기록, 로그)은 그대로 남습니다.</li>
-  <li><b>대상이 아닌 것:</b> 커널·부트로더·Qt·OS를 바꾸려면 지금처럼 uuu로 다시 굽습니다.</li>
-  <li><b>되돌리기 없음:</b> 잘못된 업데이트는 이전 파일을 담은 업데이트 파일을 다시 올리거나 재플래시로 복구합니다.</li>
-  <li><b>시험:</b> 2026-12-03 정식 PCB에서 웹 화면으로 swr 실행 파일·웹 파일·텍스트 파일 교체 시험 성공(결과 <code>ok</code>, 파일 3개 md5 일치). 실패 스크립트는 <code>fail</code>로 기록됨을 확인.</li>
+  <li><b>업데이트 파일 만들기</b><br>바꿀 파일과 <code>firmware-rst.sh</code>(예: <code>set -ex</code> / <code>cp -f swr /usr/bin/swr</code> / <code>sync</code>)를 한 폴더에 둠<br><code>tar -cf 이름.hex firmware-rst.sh 파일…</code>로 묶음 (압축하지 않음)<br>스크립트 줄 끝 CRLF 허용</li>
+  <li><b>결과 값</b><br><code>ok</code>: 성공<br><code>fail</code>: 명령 실패 또는 10분 초과<br><code>rebooted</code>: 스크립트가 재부팅<br><code>interrupted</code>: 실행 중 전원 차단 (다시 실행하지 않으며 일부만 적용됐을 수 있음)<br><code>no-script</code>: 실행할 스크립트 없음</li>
+  <li><b>걸리는 시간:</b> 재부팅부터 다시 접속까지 약 40초 + 스크립트 실행 시간</li>
+  <li><b>유지되는 것:</b> 업데이트가 덮어쓰지 않은 파일 (설정, DB, 트렌드 기록, 로그)</li>
+  <li><b>대상이 아닌 것:</b> 커널·부트로더·Qt·OS 변경은 기존처럼 uuu 재플래시</li>
+  <li><b>되돌리기 없음:</b> 잘못된 업데이트는 이전 파일을 담은 업데이트 파일을 다시 올리거나 재플래시로 복구</li>
+  <li><b>시험:</b> 2026-12-03 정식 PCB에서 웹 화면으로 swr 실행 파일·웹 파일·텍스트 파일 교체 성공 (결과 <code>ok</code>, 파일 3개 md5 일치)<br>실패 스크립트가 <code>fail</code>로 기록됨을 확인</li>
 </ul>
 
 <!-- ===================== 9 ===================== -->
@@ -386,7 +444,7 @@
 <table>
   <tr><th style="width:22%">화면</th><th>내용</th></tr>
   <tr><td class="k">대시보드</td><td>폴링·장비 상태, 통신 경보, 최근 로그, 주요 실시간 값, 빌드 정보</td></tr>
-  <tr><td class="k">실시간</td><td>레지스터 값 조회와 쓰기(매니저 이상)</td></tr>
+  <tr><td class="k">실시간</td><td>레지스터 값 조회와 쓰기 (매니저 이상)</td></tr>
   <tr><td class="k">장비</td><td>장비 등록·수정·삭제, 통신 설정, 사용/사용 안 함</td></tr>
   <tr><td class="k">레지스터</td><td>장비별 레지스터 등록, 통합 주소, 배율·표시 형식</td></tr>
   <tr><td class="k">트렌드</td><td>녹화 시작·정지, 채널·주기 설정, 기록 파일 목록과 그래프</td></tr>
@@ -395,19 +453,23 @@
   <tr><td class="k">사용자</td><td>계정 관리, 로그인 이력, 로그인 보안 정책</td></tr>
   <tr><td class="k">설정</td><td>RS-485, 이더넷 포트 주소, Modbus 서버, 시간·NTP, 언어, 백업·복원, 초기화, 재시작, 시스템 업데이트(펌웨어)</td></tr>
 </table>
-<p class="note">화면 언어: 1차 출시는 <b>한국어만</b> 씁니다. 설정의 언어 선택은 숨겨 두었고, 영어 등 번역은 메뉴·로그인·로그 화면에만 있습니다. 화면의 제품 표기는 SWR100입니다. 세부 화면 사양은 swr_web 저장소 문서를 따릅니다.</p>
+<ul>
+  <li>화면 언어: 1차 출시는 <b>한국어만</b> 사용<br>설정의 언어 선택은 숨김, 영어 등 번역은 메뉴·로그인·로그 화면에만 있음</li>
+  <li>화면의 제품 표기: SWR100</li>
+  <li>세부 화면 사양: swr_web 저장소 문서 참고</li>
+</ul>
 
 <!-- ===================== 10 ===================== -->
 <h2>10. 소프트웨어 구성</h2>
 <table>
   <tr><td class="k">OS</td><td>Yocto Linux (NXP i.MX 배포판 6.18-wrynose), 커널 6.18.37, systemd 259</td></tr>
-  <tr><td class="k">앱</td><td>swr (Qt 6.11, C++17), systemd 서비스 <code>swr.service</code>, 종료되면 3초 뒤 자동 재시작</td></tr>
+  <tr><td class="k">앱</td><td>swr (Qt 6.11, C++17), systemd 서비스 <code>swr.service</code><br>종료되면 3초 뒤 자동 재시작</td></tr>
   <tr><td class="k">웹 서버</td><td>lighttpd 1.4.82</td></tr>
-  <tr><td class="k">업데이트 서비스</td><td><code>swr-update.service</code> + <code>/usr/sbin/swr-update.sh</code> (부팅 중 swr보다 먼저 펌웨어 업데이트 적용, 8.1)</td></tr>
+  <tr><td class="k">업데이트 서비스</td><td><code>swr-update.service</code> + <code>/usr/sbin/swr-update.sh</code><br>부팅 중 swr보다 먼저 펌웨어 업데이트 적용 (8.1)</td></tr>
   <tr><td class="k">DB</td><td>SQLite 3.51 (<code>/var/lib/swr/smartroute.db</code>, 로그 <code>smartroute_log.db</code>)</td></tr>
-  <tr><td class="k">설정</td><td><code>/etc/swr/config.json</code> (원자적 저장, 읽을 수 없으면 기본값으로 다시 만듦)</td></tr>
+  <tr><td class="k">설정</td><td><code>/etc/swr/config.json</code><br>원자적 저장, 읽을 수 없으면 기본값으로 다시 생성</td></tr>
   <tr><td class="k">버전 확인</td><td>웹 시스템 정보와 시작 로그에 빌드 커밋·빌드 시각 표시</td></tr>
-  <tr><td class="k">종료 처리</td><td>종료 신호를 받으면 트렌드 파일을 닫고, 폴링을 멈추고, 로그를 모두 쓴 뒤 끝남</td></tr>
+  <tr><td class="k">종료 처리</td><td>종료 신호를 받으면 트렌드 파일 닫기 → 폴링 정지 → 로그 기록 완료 후 종료</td></tr>
 </table>
 
 <!-- ===================== 11 ===================== -->
@@ -417,38 +479,41 @@
 <ul>
   <li>HTTPS, DHCP 미지원</li>
   <li>RS-485 1포트, 한 버스에 마스터 하나</li>
-  <li>Modbus TCP 서버는 Holding Register만 제공하고, 여러 워드 레지스터는 첫 워드만 다룸</li>
+  <li>Modbus TCP 서버는 Holding Register만 제공, 여러 워드 레지스터는 첫 워드만 처리</li>
   <li>PC-Link는 비트 읽기·쓰기 없음</li>
   <li>트렌드 기록도 여러 워드 레지스터는 첫 워드만 기록</li>
-  <li>펌웨어 업데이트는 서명·모델 검사·되돌리기가 없음(사용자 결정). 커널·OS 변경은 재플래시</li>
+  <li>펌웨어 업데이트는 서명·모델 검사·되돌리기 없음 (사용자 결정)<br>커널·OS 변경은 재플래시</li>
 </ul>
 
-<h3>11.2 미결 사항 (2026-12-03 프론트·백엔드 확인)</h3>
+<h3>11.2 미결 사항 (2026-12-03 프론트·백엔드 확인, 2026-12-04 eMMC 항목 추가)</h3>
 <table>
   <tr><th style="width:5%">#</th><th style="width:38%">항목</th><th style="width:14%">담당</th><th>상태·다음 할 일</th></tr>
-  <tr><td>1</td><td>수집 성능 측정</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개 기준. 장비·시뮬레이터 준비 결정 필요</td></tr>
-  <tr><td>2</td><td>Modbus 서버: 연결을 닫지 않고 사라진 마스터 정리(약 90초)</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 실제 마스터 케이블 분리로 확인</td></tr>
-  <tr><td>3</td><td>장치 OS 호스트 이름이 "smartroute"</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 이미지 설정. 앱·화면은 SWR100으로 바꿈</td></tr>
-  <tr><td>4</td><td>시스템 로그 문구 한글화 (Modbus 연결 거부 로그 포함)</td><td>프론트·백엔드</td><td>보류(모두 영문, 함께 정하기로 함)</td></tr>
+  <tr><td>1</td><td>수집 성능 측정</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 장비 20대·레지스터 2,000개 기준<br>장비·시뮬레이터 준비 결정 필요</td></tr>
+  <tr><td>2</td><td>Modbus 서버: 연결을 닫지 않고 사라진 마스터 정리 (약 90초)</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 실제 마스터 케이블 분리로 확인</td></tr>
+  <tr><td>3</td><td>장치 OS 호스트 이름이 "smartroute"</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 이미지 설정<br>앱·화면은 SWR100으로 변경 완료</td></tr>
+  <tr><td>4</td><td>시스템 로그 문구 한글화 (Modbus 연결 거부 로그 포함)</td><td>프론트·백엔드</td><td>보류 (모두 영문, 함께 정하기로 함)</td></tr>
   <tr><td>5</td><td>실시간 화면의 상태·품질 용어, 비트 이름(bitLabels) 표시</td><td>프론트</td><td>보류</td></tr>
-  <tr><td>6</td><td>HMI 다음 단계(C-3·C-4·C-5)</td><td>프론트</td><td>보류</td></tr>
-  <tr><td>7</td><td>작은 화면(1366×768)에서 일부 화면이 세로로 넘침</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 1500×950 이상은 문제없음. 조정할지 결정</td></tr>
-  <tr><td>8</td><td>포트 주소 변경 뒤 PC가 새 대역에 없을 때 나오는 안내(3분 뒤)</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 실제 저장 4건 확인, 이 경우만 미확인</td></tr>
+  <tr><td>6</td><td>HMI 다음 단계 (C-3·C-4·C-5)</td><td>프론트</td><td>보류</td></tr>
+  <tr><td>7</td><td>작은 화면(1366×768)에서 일부 화면이 세로로 넘침</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 1500×950 이상은 문제없음<br>조정 여부 결정 필요</td></tr>
+  <tr><td>8</td><td>포트 주소 변경 뒤 PC가 새 대역에 없을 때 나오는 안내 (3분 뒤)</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 실제 저장 4건 확인, 이 경우만 미확인</td></tr>
   <tr><td>9</td><td>외형 크기·설치 방식·보관 온도·인증·절연·서지, SWR100 단독 소비 전력·중량</td><td>하드웨어</td><td><span class="tag tbd">확인 필요</span> 하드웨어 자료 필요</td></tr>
-  <tr><td>10</td><td>SSH root 비밀번호 로그인, 빈 비밀번호 허용 설정</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 양산 전 검토(빈 비밀번호 계정 없음, root 비밀번호 전 장치 동일)</td></tr>
+  <tr><td>10</td><td>SSH root 비밀번호 로그인, 빈 비밀번호 허용 설정</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 양산 전 검토<br>빈 비밀번호 계정 없음, root 비밀번호 전 장치 동일</td></tr>
   <tr><td>11</td><td>MAC 주소 기록</td><td>양산 공정</td><td><span class="tag tbd">확인 필요</span> 포트마다 기록</td></tr>
+  <tr><td>12</td><td>eMMC 전체 품번, 온도 등급·셀 종류·쓰기 수명·데이터 보존 기간</td><td>하드웨어</td><td><span class="tag tbd">확인 필요</span> 칩 마킹이나 BOM으로 품번 확인 → 데이터시트 (2.5)</td></tr>
+  <tr><td>13</td><td>정전 반복 시험 (트렌드 기록·설정 저장 중 전원 차단)</td><td>빌드·백엔드</td><td><span class="tag tbd">확인 필요</span> 미실시<br>부팅·DB·트렌드 파일 정상 여부 확인</td></tr>
+  <tr><td>14</td><td>eMMC HS200 검증 범위 확대</td><td>빌드·하드웨어</td><td><span class="tag tbd">확인 필요</span> 현재 보드 1대·상온·단시간<br>여러 보드·온도·장시간 시험 필요</td></tr>
 </table>
 
 <h3>11.3 완료된 항목</h3>
 <table>
   <tr><th style="width:5%">#</th><th style="width:38%">항목</th><th>반영 (커밋)</th></tr>
-  <tr><td>1</td><td>장비당 레지스터 100개 제한</td><td>백엔드 69faba3, 화면 "n / 100"·추가 막기·오류 문구 510d53d</td></tr>
+  <tr><td>1</td><td>장비당 레지스터 100개 제한</td><td>백엔드 69faba3<br>화면 "n / 100"·추가 막기·오류 문구 510d53d</td></tr>
   <tr><td>2</td><td>장비 20대 제한 화면 표시</td><td>화면 "n / 20"·추가 막기 1563f4e</td></tr>
-  <tr><td>3</td><td>웹 동시 로그인 4개, 세션 타임아웃 설정(기본 적용 안 함)</td><td>백엔드 69faba3, 화면 "적용 안 함(0)"·밀려남 안내·오류 문구 1583b99 (장치에서 밀려남 확인)</td></tr>
-  <tr><td>4</td><td>Modbus TCP 서버 동시 연결 4개</td><td>백엔드 b3f1435, 설정 카드 안내 1563f4e</td></tr>
-  <tr><td>5</td><td>이더넷 포트 주소 설정</td><td>백엔드 c9a9476, 화면 964b79f·1583b99 (장치 저장 4건 확인)</td></tr>
-  <tr><td>6</td><td>펌웨어 업데이트 (hex)</td><td>백엔드 5a2efc1, 화면 356cce2, 이미지 meta-swr ad9587e (통합 시험 성공)</td></tr>
-  <tr><td>7</td><td>제품명 SWR100, 기본 호스트 이름 swr100</td><td>백엔드 fcdb919, 화면 표기 8786d63</td></tr>
+  <tr><td>3</td><td>웹 동시 로그인 4개, 세션 타임아웃 설정 (기본 적용 안 함)</td><td>백엔드 69faba3<br>화면 "적용 안 함(0)"·밀려남 안내·오류 문구 1583b99 (장치에서 밀려남 확인)</td></tr>
+  <tr><td>4</td><td>Modbus TCP 서버 동시 연결 4개</td><td>백엔드 b3f1435<br>설정 카드 안내 1563f4e</td></tr>
+  <tr><td>5</td><td>이더넷 포트 주소 설정</td><td>백엔드 c9a9476<br>화면 964b79f·1583b99 (장치 저장 4건 확인)</td></tr>
+  <tr><td>6</td><td>펌웨어 업데이트 (hex)</td><td>백엔드 5a2efc1<br>화면 356cce2<br>이미지 meta-swr ad9587e (통합 시험 성공)</td></tr>
+  <tr><td>7</td><td>제품명 SWR100, 기본 호스트 이름 swr100</td><td>백엔드 fcdb919<br>화면 표기 8786d63</td></tr>
 </table>
 
 </body>

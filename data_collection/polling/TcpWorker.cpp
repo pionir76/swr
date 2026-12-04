@@ -108,10 +108,14 @@ void TcpWorker::run()
 
         collector.flushWrites();
 
+        // Manual: the interval runs from one poll start to the next, the
+        // same as SerialWorker; a cycle longer than the interval starts
+        // the next one at once. Auto: rest 1.3x the cycle, at least 0.5 s.
         const bool isAuto = (m_device.polling.pollMode == Model::PollingConfig::PollMode::Auto);
+        const int elapsedMs = static_cast<int>(QDateTime::currentMSecsSinceEpoch() - pollStart);
         const int sleepMs = isAuto
                             ? qMax(static_cast<int>(durationMs * 1.3), 500)
-                            : m_device.polling.intervalMs;
+                            : qMax(m_device.polling.intervalMs - elapsedMs, 0);
         // sleep in short slices so stop() does not wait for the whole interval
         for (int slept = 0; m_running && slept < sleepMs; slept += 50)
             msleep(qMin(50, sleepMs - slept));
