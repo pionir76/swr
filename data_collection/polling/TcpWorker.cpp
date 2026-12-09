@@ -48,9 +48,11 @@ void TcpWorker::run()
 
         const QList<Processor::DataCollector::FieldResult> results = collector.collectAllFields();
 
-        for (int fi = 0; fi < m_device.registers.size(); ++fi) {
-            if (!m_running) break;
+        // A cycle cut short by a stop request is not reported: the last
+        // full cycle's state stays.
+        if (!m_running) break;
 
+        for (int fi = 0; fi < m_device.registers.size(); ++fi) {
             const Processor::DataCollector::FieldResult &r     = results.at(fi);
             const Model::RegisterConfig                 &config = m_device.registers.at(fi);
 

@@ -123,10 +123,12 @@ void SerialWorker::run()
             //-----------------------------------------------------------//
             const QList<Processor::DataCollector::FieldResult> results = collectors[i]->collectAllFields();
 
+            // A cycle cut short by a stop request is not reported: the
+            // last full cycle's state stays.
+            if (!m_running) break;
+
             // Update RegisterTable and DeviceList with the results
             for (int fi = 0; fi < m_devices[i].registers.size(); ++fi) {
-                if (!m_running) break;
-
                 const Processor::DataCollector::FieldResult &r = results.at(fi);
                 const Model::RegisterConfig &config = m_devices[i].registers.at(fi);
 
