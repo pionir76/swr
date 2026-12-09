@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SWR100 생산 검사 모드(TEST MODE) 사양 v0.1</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+    @bottom-center { content: "SWR100 생산 검사 모드(TEST MODE) 사양 v0.1  ·  " counter(page) " / " counter(pages); font: 8pt "Noto Sans CJK KR", sans-serif; color: #777; }
+  }
+  :root { --ink: #1d232b; --muted: #5d6874; --line: #c9d1da; --head: #eef2f6; --accent: #1f5a96; --warn: #a8540a; --warnbg: #fdf3e7; --plan: #1d6b3a; --planbg: #e9f6ee; }
+  html { background: #fff; }
+  body { font-family: "Noto Sans CJK KR", "NanumBarunGothic", sans-serif; color: var(--ink); font-size: 9.6pt; line-height: 1.55; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4mm; color: var(--accent); letter-spacing: -0.5px; }
+  h2 { font-size: 13.5pt; color: var(--accent); border-bottom: 1.5px solid var(--accent); padding-bottom: 1.5mm; margin: 9mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 5mm 0 2mm; break-after: avoid; }
+  h4 { font-size: 10pt; margin: 4mm 0 1.5mm; break-after: avoid; color: var(--accent); }
+  p { margin: 1.5mm 0; }
+  ul { margin: 1mm 0 2mm; padding-left: 5mm; }
+  li { margin: 0.6mm 0; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th, td { border: 0.6px solid var(--line); padding: 1.3mm 2mm; vertical-align: top; text-align: left; }
+  th { background: var(--head); font-weight: 700; white-space: nowrap; }
+  td.k { background: #f7f9fb; font-weight: 600; width: 30%; }
+  code { font-family: "NanumGothicCoding", monospace; font-size: 8.8pt; background: #f1f3f5; padding: 0 1mm; border-radius: 1mm; }
+  pre { font-family: "NanumGothicCoding", monospace; font-size: 8.6pt; background: #f6f8fa; border: 0.6px solid var(--line); padding: 2.5mm 3mm; line-height: 1.35; break-inside: avoid; margin: 2mm 0 3mm; }
+  .tag { display: inline-block; font-size: 7.8pt; font-weight: 700; padding: 0 1.5mm; border-radius: 1mm; margin-left: 1mm; white-space: nowrap; }
+  .tbd  { color: var(--warn); background: var(--warnbg); border: 0.6px solid #e8c49b; }
+  .plan { color: var(--plan); background: var(--planbg); border: 0.6px solid #a9d6b8; }
+  .note { color: var(--muted); font-size: 8.8pt; }
+  .box { border: 0.6px solid var(--line); background: #f7f9fb; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; break-after: page; }
+  .cover .sub { font-size: 12pt; color: var(--muted); margin-bottom: 10mm; }
+  .cover table { width: 60%; }
+  .toc ol { padding-left: 6mm; columns: 2; column-gap: 10mm; }
+  .toc li { break-inside: avoid; }
+  .legend span { margin-right: 4mm; }
+</style>
+</head>
+<body>
+<h1>SWR100 생산 검사 모드 (TEST MODE) 사양 <span class="tag plan">구현 예정</span></h1>
+<p class="note">v0.1 · 2026-12-09 · 근거: SWR100 제품 사양서 v0.1 8.2절 (같은 날 개정) · 대상: 생산팀·개발팀</p>
+
+<ul>
+  <li><b>목적:</b> 생산팀이 SWR100 하드웨어(RS-485, 필드 포트, 램프, RTC)를 검사하고 출고 상태로 초기화</li>
+  <li><b>상태:</b> 2026-12-09 사양 등록, 구현 전 (SWR100 제품 사양서 11.2 #15)</li>
+  <li><b>조건:</b> 플래싱 직후 아무 설정도 하지 않은 상태에서 바로 검사 가능<br>검사에 쓰는 값은 모두 고정값 (장치 설정과 무관)</li>
+</ul>
+
+<h2>검사 구성</h2>
+<pre>  생산 검사 PC ──이더넷── 서비스 포트(아래쪽, 192.168.1.150) ┐
+  시험 장비 A  ──이더넷── 필드 포트(위쪽, 192.168.0.150)     ├ SWR100
+  시험 장비 B  ──RS-485── RS-485 포트                        ┘</pre>
+<table>
+  <tr><th style="width:24%">항목</th><th>값 (고정)</th></tr>
+  <tr><td class="k">검사 서버</td><td>TCP 5000, 부팅하면 항상 수신<br>검사 PC는 <code>192.168.1.150:5000</code>으로 접속<br>동시 연결 1개 (검사 중 새 연결은 거부)</td></tr>
+  <tr><td class="k">시험 장비 A (이더넷)</td><td>자사 PC-Link SUM TCP 장비, <code>192.168.0.160:5000</code>, 국번 1<br>필드 포트 기본 대역(192.168.0.x)이라 플래싱 직후 바로 통신</td></tr>
+  <tr><td class="k">시험 장비 B (RS-485)</td><td>자사 PC-Link SUM 장비, 9600bps 8N1, 국번 1</td></tr>
+  <tr><td class="k">검사 프레임</td><td>PC-Link SUM 연속 읽기 1워드: <code>STX 01RSD,01,0001 SUM CR LF</code> (D0001)</td></tr>
+  <tr><td class="k">응답 대기</td><td>시험 장비 응답 1초 (TCP는 연결 1초 + 응답 1초)<br>검사 PC는 명령마다 3초 이상 기다릴 것</td></tr>
+</table>
+
+<h2>명령</h2>
+<ul>
+  <li>명령과 응답은 ASCII, 모두 CR LF로 끝남</li>
+  <li>성공 <code>…OK</code>, 실패 <code>…NG</code> (예: <code>COMSOK</code> / <code>COMSNG</code>)</li>
+  <li><code>TSTS</code> 전에 받은 명령, 알 수 없는 명령은 무시 (응답 없음)</li>
+</ul>
+<table>
+  <tr><th style="width:20%">명령</th><th>동작</th><th style="width:22%">응답</th></tr>
+  <tr><td><code>TSTS</code></td><td>테스트 모드 진입<br>폴링 정지 (RS-485 포트를 검사가 사용)<br>NG·OK 램프 끔</td><td><code>TSTSOK</code></td></tr>
+  <tr><td><code>TSTE</code></td><td>테스트 모드 종료<br>램프 시험 중이면 멈춤<br>진입 전에 폴링 중이었으면 폴링 다시 시작, 램프 평소 표시로 복귀</td><td><code>TSTEOK</code></td></tr>
+  <tr><td><code>COMS</code></td><td>RS-485로 검사 프레임 전송, 응답 확인</td><td><code>COMSOK</code> / <code>COMSNG</code></td></tr>
+  <tr><td><code>COME</code></td><td>필드 포트로 시험 장비 A에 연결해 검사 프레임 전송, 응답 확인</td><td><code>COMEOK</code> / <code>COMENG</code></td></tr>
+  <tr><td><code>LEDS</code></td><td>램프 시험 시작 (<code>LEDE</code>까지 계속)<br>NG·OK 램프(우측 위·아래)를 0.5초 간격으로 함께 깜빡임<br>RS-485로 검사 프레임을 0.5초마다 보내 시리얼 통신 표시 램프(좌측 위)를 깜빡이게 함<br>전원 램프(좌측 아래)는 하드웨어라 항상 켜짐</td><td><code>LEDSOK</code> (바로 응답)</td></tr>
+  <tr><td><code>LEDE</code></td><td>램프 시험 종료, NG·OK 끔, RS-485 반복 전송 멈춤</td><td><code>LEDEOK</code></td></tr>
+  <tr><td><code>RTCS,YY,MM,DD,hh,mm</code></td><td>시각 설정: 20YY-MM-DD hh:mm:00 (장치 시간대 기준, 기본 Asia/Seoul)<br>시스템 시각과 RTC에 함께 씀<br>각 값 2자리 10진수, 없는 날짜·범위 밖 값은 실패<br>NTP 설정은 바꾸지 않음</td><td><code>RTCSOK</code> / <code>RTCSNG</code></td></tr>
+  <tr><td><code>RSTF</code></td><td>공장 초기화 (웹·리셋 스위치와 같음, SWR100 제품 사양서 3.4)<br>초기화를 마친 뒤 응답을 보내고 재부팅<br>재부팅으로 연결 끊김</td><td><code>RSTFOK</code> / <code>RSTFNG</code></td></tr>
+</table>
+<ul>
+  <li><b>응답 판정 (<code>COMS</code>·<code>COME</code>):</b> 국번 01의 응답 프레임이 STX·체크섬·CR LF까지 맞으면 성공<br>시험 장비가 <code>RSD,NG</code>로 답해도 통신 자체는 정상이므로 성공<br>응답 없음·체크섬 오류·형식 오류는 실패</li>
+  <li><b>연결이 끊기면</b> 테스트 모드 자동 종료 (<code>TSTE</code>와 같은 처리)<br>검사 PC가 멈춰도 램프 깜빡임·폴링 정지가 남지 않음</li>
+  <li><b>검사 순서 권장:</b> <code>TSTS</code> → <code>COMS</code> → <code>COME</code> → <code>LEDS</code>(작업자 육안 확인) → <code>LEDE</code> → <code>RTCS</code> → <code>RSTF</code><br><code>RSTF</code>는 마지막 (재부팅으로 연결이 끊김, 시각·RTC는 초기화하지 않음)</li>
+  <li><b>결과 보존:</b> 검사 결과는 검사 PC가 보관<br>swr도 명령과 결과를 시스템 로그에 남기지만, <code>RSTF</code>가 시스템 로그를 지우므로 출고품에는 남지 않음</li>
+  <li><b>보안:</b> 인증·진입 시간 제한 없음 (사용자 결정, 서비스 포트는 외부에 노출하지 않음)</li>
+</ul>
+
+<h2>구현 방향</h2>
+<ul>
+  <li>swr 안의 별도 모듈로 구현, 기존 폴링·API 코드와 분리<br>기존 기능은 공개된 동작만 사용 (폴링 정지·시작, 램프, 공장 초기화, 시각 설정)</li>
+  <li>별도 프로그램으로 만들지 않는 이유: RS-485 포트, 램프 GPIO, 공장 초기화를 swr이 갖고 있어 두 프로그램이 같은 장치를 다툼</li>
+  <li>RS-485 검사는 포트를 9600 8N1로 직접 열어 사용 (장치의 RS-485 설정과 무관), 테스트 모드 종료 시 설정대로 복귀</li>
+  <li>부하: 연결이 없을 때는 수신 대기만 하므로 CPU 사용 없음, 스레드 추가 없음, 메모리 수십 KB 수준 (추정)</li>
+</ul>
+
+
+<h2>공장 초기화(RSTF) 내용 (제품 사양서 3.4 요약)</h2>
+<ul>
+  <li>설정 파일 출고 기본값 (RS-485, 호스트 이름·NTP 서버·언어, Modbus 서버, 로그인 보안 정책, 트렌드·HMI 설정)</li>
+  <li>DB: 장비·레지스터·HMI·사용자(admin 제외)·로그인 이력 삭제, admin 비밀번호 <code>admin</code></li>
+  <li>트렌드 기록 파일 삭제, 이더넷 포트 주소 기본값 (필드 192.168.0.150, 서비스 192.168.1.150)</li>
+  <li>로그인 세션 종료, 시스템 로그 삭제, 시간대 Asia/Seoul·NTP 켬, 재부팅</li>
+  <li>RTC 시각은 지우지 않음 (<code>RTCS</code>로 맞춘 시각 유지)</li>
+</ul>
+
+<h2>램프 위치 (참고)</h2>
+<pre>          좌                      우
+  위   시리얼 통신 표시 (HW)   NG 빨강 (SW)
+  아래 전원 빨강 (HW)          OK 초록 (SW)</pre>
+<ul>
+  <li>소프트웨어로 제어하는 램프는 <b>우측 위·아래</b>(NG·OK)<br>요청서의 "좌측 상·하"를 정정함</li>
+  <li>좌측 두 램프는 하드웨어 직결: 시리얼 통신 표시는 RS-485 송수신 때 깜빡임, 전원은 항상 켜짐</li>
+</ul>
+
+<h2>결정 사항 (2026-12-09 사용자)</h2>
+<ul>
+  <li>보안 대책·진입 시간 제한 없음: 서비스 포트는 외부에 노출하지 않음, 항상 진입 가능</li>
+  <li>RS-485 시험: 9600bps, 국번 1</li>
+  <li>이더넷 시험 장비: <code>192.168.0.160:5000</code> (처음 요청의 192.168.1.160은 서비스 포트 대역이라 필드 포트로 나가지 않아 변경)</li>
+  <li>플래싱 직후 아무 조작 없이 바로 검사 가능해야 함</li>
+</ul>
+
+</body>
+</html>
