@@ -35,7 +35,14 @@ public:
     bool start(quint16 port, QString& error);
     void stop();
 
-    // Factory reset, the same for the web and the front-panel reset switch:
+    // Front-panel reset switch: both port addresses back to the image
+    // defaults (the overrides set from the web are deleted), then a reboot
+    // (scheduled) so they apply. Nothing else changes. On failure there is
+    // no reboot.
+    bool resetNetwork(const QString &requestedBy, QString &error);
+
+    // Factory reset from the web (the reset switch no longer does one,
+    // 2026-12-16):
     // config, database, trend recording and files, sessions and logs, then
     // the OS time zone and NTP back to the image defaults and a reboot
     // (scheduled; the device reboots a few seconds after this returns).

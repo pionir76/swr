@@ -3011,6 +3011,18 @@ QHttpServerResponse ApiServer::handlePostFactoryReset(const QHttpServerRequest &
 // Polling must already be stopped. keepToken: the session that survives
 // (the API caller, so it can ask for the restart); empty ends all.
 //---------------------------------------------------------------------------//
+bool ApiServer::resetNetwork(const QString &requestedBy, QString &error)
+{
+    if (!Util::resetNetworkSettings(error)) {
+        Util::Logger::error(QStringLiteral("Network reset by %1 failed: %2").arg(requestedBy, error));
+        return false;
+    }
+    Util::Logger::warning(QStringLiteral("Network settings reset to the image defaults by %1; rebooting")
+                              .arg(requestedBy));
+    scheduleReboot(false);
+    return true;
+}
+
 bool ApiServer::factoryReset(const QString &requestedBy, const QString &keepToken,
                              int &endedSessions, QString &error)
 {

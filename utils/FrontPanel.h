@@ -27,10 +27,11 @@ namespace Util {
 //   activity   OK flips for 0.2 s when an upper Modbus master is served,
 //              at most every 0.5 s
 //   reset      NG and OK blink together 3 times fast (0.2 s), then both
-//              stay off until the device reboots (factory reset)
+//              stay off until the device reboots (network reset). If the
+//              reset fails, the lamps show the status again after the blink.
 //
 // Reset switch
-//   Held for kResetHoldMs → resetHeld() once per press. A press is
+//   Held for kResetHoldMs (5 s) → resetHeld() once per press. A press is
 //   counted only after the switch has been seen released, so a switch
 //   stuck or held during start-up does nothing.
 //
@@ -41,7 +42,7 @@ class FrontPanel : public QObject
 {
     Q_OBJECT
 public:
-    static constexpr int kResetHoldMs = 10000;
+    static constexpr int kResetHoldMs = 5000;
 
     FrontPanel(std::shared_ptr<DataCollection::Store::DeviceList> devices,
                DataCollection::Polling::PollingManager *polling,
@@ -52,6 +53,7 @@ public:
     void stop();             // both lamps off; the switch is no longer read
 
     void indicateReset();    // fast blink, shown while the reset runs
+    void endReset();         // the reset failed: back to the status after the blink
 
 public slots:
     void onActivity();       // an upper Modbus master was served
@@ -74,6 +76,7 @@ private:
     bool          m_available = false;
     Mode          m_mode      = Mode::Startup;
     qint64        m_modeStart = 0;
+    bool          m_resetEnds = false;   // leave Mode::Reset once the blink is over
 
     // Lamp state wanted from the device status (updated every 0.5 s)
     bool          m_wantNg = false;

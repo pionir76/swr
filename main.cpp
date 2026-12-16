@@ -323,22 +323,17 @@ int main(int argc, char *argv[])
     QObject::connect(&modbusTcpServer, &ModbusServer::ModbusTcpServer::requestServed,
                      &frontPanel, &Util::FrontPanel::onActivity);
 
-    // Holding the reset switch runs the same factory reset as the web,
-    // which ends with the device rebooting.
+    // Holding the reset switch puts both port addresses back to the image
+    // defaults and reboots; nothing else is reset (2026-12-16: the factory
+    // reset is from the web only).
     QObject::connect(&frontPanel, &Util::FrontPanel::resetHeld, &app, [&]() {
-        Util::Logger::warning(QStringLiteral("Reset switch held %1 s: factory reset")
+        Util::Logger::warning(QStringLiteral("Reset switch held %1 s: network reset")
                                   .arg(Util::FrontPanel::kResetHoldMs / 1000));
         frontPanel.indicateReset();
-        pollingManager.stop();
 
-        int ended = 0;
         QString resetError;
-        if (!apiServer.factoryReset(QStringLiteral("reset switch"), QString(), ended, resetError)) {
-            // Nothing was reset (config is put back if the database step fails).
-            QString pollError;
-            if (!pollingManager.start(pollError))
-                Util::Logger::error(QStringLiteral("Failed to restart polling: %1").arg(pollError));
-        }
+        if (!apiServer.resetNetwork(QStringLiteral("reset switch"), resetError))
+            frontPanel.endReset();
     });
     frontPanel.start();
 

@@ -108,7 +108,14 @@ void FrontPanel::indicateReset()
         return;
     m_mode      = Mode::Reset;
     m_modeStart = m_clock.elapsed();
+    m_resetEnds = false;
     tick();
+}
+
+void FrontPanel::endReset()
+{
+    if (m_mode == Mode::Reset)
+        m_resetEnds = true;
 }
 
 void FrontPanel::onActivity()
@@ -154,6 +161,13 @@ void FrontPanel::tick()
     }
     case Mode::Reset: {
         const qint64 half = (now - m_modeStart) / kResetHalfMs;
+        if (half >= 6 && m_resetEnds) {
+            // The switch counts again once it has been released.
+            m_mode       = Mode::Normal;
+            m_resetEnds  = false;
+            m_lastStatus = now - kStatusEveryMs;   // show the status right away
+            break;
+        }
         const bool on = half < 6 && (half % 2) == 0;
         setLamps(on, on);
         return;
