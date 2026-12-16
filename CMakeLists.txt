@@ -31,8 +31,8 @@ set(SR_TFILE_DIR         "/trend_data"                       CACHE STRING "Trend
 
 set(SR_LOG_PRINT     1                    CACHE STRING "Enable log print: 0 or 1")
 set(SR_MAX_LOG_LINES 10000                CACHE STRING "Maximum log lines")
-set(SR_MAX_DEVICES   20                   CACHE STRING "Maximum devices")
-set(SR_MAX_REGISTERS_PER_DEVICE 100      CACHE STRING "Maximum registers per device")
+set(SR_MAX_DEVICES   10                   CACHE STRING "Maximum devices")
+set(SR_MAX_REGISTERS 500                 CACHE STRING "Maximum registers, all devices together")
 set(SR_MAX_MODBUS_CLIENTS 4              CACHE STRING "Maximum Modbus TCP server connections")
 set(SR_MAX_WEB_SESSIONS 4               CACHE STRING "Maximum web logins at a time")
 set(SR_API_PORT      8080                 CACHE STRING "Qt HTTP API port")
@@ -46,7 +46,7 @@ message(STATUS "SR_TFILE_DIR        : ${SR_TFILE_DIR}")
 message(STATUS "SR_LOG_PRINT     : ${SR_LOG_PRINT}")
 message(STATUS "SR_MAX_LOG_LINES : ${SR_MAX_LOG_LINES}")
 message(STATUS "SR_MAX_DEVICES   : ${SR_MAX_DEVICES}")
-message(STATUS "SR_MAX_REGISTERS_PER_DEVICE : ${SR_MAX_REGISTERS_PER_DEVICE}")
+message(STATUS "SR_MAX_REGISTERS : ${SR_MAX_REGISTERS}")
 message(STATUS "SR_MAX_MODBUS_CLIENTS : ${SR_MAX_MODBUS_CLIENTS}")
 message(STATUS "SR_MAX_WEB_SESSIONS : ${SR_MAX_WEB_SESSIONS}")
 message(STATUS "SR_API_PORT      : ${SR_API_PORT}") 
@@ -149,7 +149,7 @@ target_compile_definitions(swr PRIVATE
     SR_LOG_PRINT=${SR_LOG_PRINT}
     SR_MAX_LOG_LINES=${SR_MAX_LOG_LINES}
     SR_MAX_DEVICES=${SR_MAX_DEVICES}
-    SR_MAX_REGISTERS_PER_DEVICE=${SR_MAX_REGISTERS_PER_DEVICE}
+    SR_MAX_REGISTERS=${SR_MAX_REGISTERS}
     SR_MAX_MODBUS_CLIENTS=${SR_MAX_MODBUS_CLIENTS}
     SR_MAX_WEB_SESSIONS=${SR_MAX_WEB_SESSIONS}
     SR_API_PORT=${SR_API_PORT}

@@ -1220,6 +1220,16 @@ QHttpServerResponse ApiServer::handleDeleteDevice(const QHttpServerRequest &requ
 // ---------------------------------------------------------------------------
 // Register Handler
 // ---------------------------------------------------------------------------
+
+// Registers of every device together; SR_MAX_REGISTERS limits this sum.
+static int totalRegisterCount(const QList<Model::DeviceInfo> &devices)
+{
+    int count = 0;
+    for (const Model::DeviceInfo &d : devices)
+        count += d.registers.size();
+    return count;
+}
+
 QHttpServerResponse ApiServer::handleGetRegisters(const QHttpServerRequest &request,
                                                   const QString &deviceId)
 {
@@ -1258,6 +1268,8 @@ QHttpServerResponse ApiServer::handleGetRegisters(const QHttpServerRequest &requ
 
     QJsonObject resp;
     resp["registers"] = arr;
+    resp["totalRegisters"] = totalRegisterCount(m_deviceList->getAll());
+    resp["maxRegisters"]   = SR_MAX_REGISTERS;
     return QHttpServerResponse(resp);
 }
 
@@ -1302,19 +1314,17 @@ QHttpServerResponse ApiServer::handlePostRegister(const QHttpServerRequest &requ
         return jsonError(QStringLiteral("Invalid JSON body"), QHttpServerResponse::StatusCode::BadRequest);
 
     //-----------------------------------------------------------//
-    // Per-device register limit (sized for the polling cycle; 2026-12-02).
-    // Devices already over it keep their registers; only adding is refused.
+    // Register limit for all devices together (2026-12-16).
+    // A system already over it keeps its registers; only adding is refused.
     //-----------------------------------------------------------//
     {
         const int devId = deviceId.toInt();
         const QList<Model::DeviceInfo> devices = m_deviceList->getAll();
-        const auto it = std::find_if(devices.cbegin(), devices.cend(),
-                                     [devId](const Model::DeviceInfo &d) { return d.id == devId; });
-        if (it == devices.cend())
+        if (std::none_of(devices.cbegin(), devices.cend(),
+                         [devId](const Model::DeviceInfo &d) { return d.id == devId; }))
             return jsonError(QStringLiteral("Device not found"), QHttpServerResponse::StatusCode::NotFound);
-        if (it->registers.size() >= SR_MAX_REGISTERS_PER_DEVICE)
-            return jsonError(QStringLiteral("Register limit reached for this device (max %1)")
-                                 .arg(SR_MAX_REGISTERS_PER_DEVICE),
+        if (totalRegisterCount(devices) >= SR_MAX_REGISTERS)
+            return jsonError(QStringLiteral("Register limit reached (max %1)").arg(SR_MAX_REGISTERS),
                              QHttpServerResponse::StatusCode::Conflict);
     }
 
@@ -2681,9 +2691,7 @@ QHttpServerResponse ApiServer::handleGetSystemInfo(const QHttpServerRequest &req
 
     // summary
     const QList<Model::DeviceInfo> devices = m_deviceList->getAll();
-    int registerCount = 0;
-    for (const Model::DeviceInfo &d : devices)
-        registerCount += d.registers.size();
+    const int registerCount = totalRegisterCount(devices);
 
     QString usrErr;
     const QList<Model::UserInfo> users = m_db->loadUsers(usrErr);
