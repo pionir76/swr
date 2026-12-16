@@ -54,15 +54,9 @@ bool TrendFileRecorder::start(const TrendConfig &config, QString &error)
         return false;
     }
 
-    const QDateTime now = QDateTime::currentDateTime();
-    m_filename = now.toString(QStringLiteral("yyMMdd_HHmmss")) + QStringLiteral(".tnd");
-    const QString path = dir + QStringLiteral("/") + m_filename;
-
-    TndWriterConfig wcfg;
-    buildWriterConfig(config, wcfg);
-
-    // open() must use the same 'now' so filename and STIME header match exactly
-    if (!m_writer.open(path, wcfg, now, error))
+    m_writerConfig = TndWriterConfig{};
+    buildWriterConfig(config, m_writerConfig);
+    if (!openNewFile(error))
         return false;
 
     m_channelIds.clear();
@@ -74,7 +68,6 @@ bool TrendFileRecorder::start(const TrendConfig &config, QString &error)
     }
 
     m_freq      = config.sampleIntervalSec;
-    m_startTime = now;
     m_recording = true;
 
     m_timer.start(m_freq * 1000);
@@ -91,6 +84,49 @@ bool TrendFileRecorder::start(const TrendConfig &config, QString &error)
     }
     m_spaceCheck.start();
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// openNewFile — a new yyMMdd_HHmmss.tnd with m_writerConfig, for start()
+// and for going on past the file size limit.
+// ---------------------------------------------------------------------------
+bool TrendFileRecorder::openNewFile(QString &error)
+{
+    // open() must use the same 'now' so filename and STIME header match exactly
+    const QDateTime now  = QDateTime::currentDateTime();
+    const QString   name = now.toString(QStringLiteral("yyMMdd_HHmmss")) + QStringLiteral(".tnd");
+    const QString   path = QStringLiteral(SR_TFILE_DIR "/") + name;
+
+    // Never overwrite a recorded file (a new file within the same second).
+    if (QFile::exists(path)) {
+        error = QStringLiteral("File already exists: %1").arg(name);
+        return false;
+    }
+    if (!m_writer.open(path, m_writerConfig, now, error))
+        return false;
+
+    m_filename  = name;
+    m_startTime = now;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// continueInNewFile — the open file is full: recording goes on in a new
+// file, starting with the record that did not fit.
+// ---------------------------------------------------------------------------
+void TrendFileRecorder::continueInNewFile(const quint16 values[16])
+{
+    const QString fullFile = m_filename;
+    m_writer.close();
+
+    QString err;
+    if (!openNewFile(err) || !m_writer.appendRecord(values, err)) {
+        stopWithError(QStringLiteral("TrendFileRecorder: %1 is full and no new file could be "
+                                     "started, recording stopped: %2").arg(fullFile, err));
+        return;
+    }
+    Util::Logger::info(QStringLiteral("Trend file %1 reached %2 bytes; recording continues in %3")
+                           .arg(fullFile).arg(TrendFileWriter::kMaxFileSize).arg(m_filename));
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +282,7 @@ void TrendFileRecorder::onTimer()
     QString err;
     if (!m_writer.appendRecord(values, err)) {
         if (err == QLatin1String("capacity_exceeded"))
-            stopWithError(QStringLiteral("TrendFileRecorder: capacity exceeded, recording stopped."));
+            continueInNewFile(values);
         else
             stopWithError(QStringLiteral("TrendFileRecorder: write error, recording stopped: %1").arg(err));
         return;

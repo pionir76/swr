@@ -83,7 +83,8 @@ public:
     static constexpr quint16 kNoValueUnsigned = 0xFFFF;   // 65535
     static constexpr quint16 kNoValueSigned   = 0x8000;   // -32768
 
-    static constexpr qint64 kMaxFileSize     = 4LL * 1024 * 1024 * 1024;
+    // A full file is closed and recording goes on in a new one (TrendFileRecorder).
+    static constexpr qint64 kMaxFileSize     = 1LL * 1024 * 1024 * 1024;   // 1 GiB
     static constexpr int    kHeaderSize      = 512;
     static constexpr int    kBlockSize       = 1024;
     static constexpr int    kBlockHeaderSize = 8;

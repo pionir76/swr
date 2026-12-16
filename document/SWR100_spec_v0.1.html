@@ -48,7 +48,7 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개, 트렌드 파일 1GB)</td></tr>
       <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-16)</td></tr>
       <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
@@ -291,7 +291,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><th style="width:34%">항목</th><th>값</th></tr>
   <tr><td class="k">채널 수</td><td>최대 16채널</td></tr>
   <tr><td class="k">기록 주기</td><td>1, 5, 10, 30, 60초</td></tr>
-  <tr><td class="k">파일</td><td><code>/trend_data/yyMMdd_HHmmss.tnd</code><br>파일당 최대 4GB (넘으면 새 파일)</td></tr>
+  <tr><td class="k">파일</td><td><code>/trend_data/yyMMdd_HHmmss.tnd</code><br>파일당 최대 1GB (1,073,741,824바이트)<br>넘으면 그 파일을 닫고 새 파일로 이어 기록 (빠지는 값 없음)<br>1초 주기면 약 376일에 파일 하나<br><span class="note">4GB에서 1GB로 변경 (2026-12-16)</span></td></tr>
   <tr><td class="k">기록 크기</td><td>한 번에 32바이트 (16채널 고정, 채널 수와 무관)<br>1KB 블록에 31개</td></tr>
   <tr><td class="k">값이 없을 때</td><td>구분 값 기록 (0xFFFF / 0x8000)<br>여러 워드 레지스터는 첫 워드만 기록</td></tr>
   <tr><td class="k">공간 관리</td><td>남은 공간이 전체의 10% 미만이면 오래된 파일부터 자동 삭제</td></tr>

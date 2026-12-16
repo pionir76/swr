@@ -44,6 +44,8 @@ private slots:
 
 private:
     void buildWriterConfig(const TrendConfig &config, TndWriterConfig &out) const;
+    bool openNewFile(QString &error);
+    void continueInNewFile(const quint16 values[16]);
     static void setResumeMark(bool on);
     void stopWithError(const QString &message);
     bool ensureFreeSpace();   // false: storage is full and nothing is left to delete
@@ -51,6 +53,7 @@ private:
 
     DataCollection::Store::RegisterTable *m_regTable;
     TrendFileWriter m_writer;
+    TndWriterConfig m_writerConfig;
     QTimer          m_timer;
 
     bool      m_recording    = false;
