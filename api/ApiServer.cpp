@@ -5087,11 +5087,9 @@ QHttpServerResponse ApiServer::handlePostHmiScreen(const QHttpServerRequest &req
     screen.content   = content;
     screen.updatedBy = sessionUsername(request);
 
-    const int maxScreens = loadConfig(QStringLiteral(SR_CONFIG_FILE)).hmi.maxScreens;
-
     Model::HmiProject project;
     QString dbErr;
-    const Model::HmiOpResult op = m_db->insertHmiScreen(screen, maxScreens, project, dbErr);
+    const Model::HmiOpResult op = m_db->insertHmiScreen(screen, Hmi::kMaxScreens, project, dbErr);
 
     switch (op) {
     case Model::HmiOpResult::Ok:
@@ -5104,7 +5102,7 @@ QHttpServerResponse ApiServer::handlePostHmiScreen(const QHttpServerRequest &req
     case Model::HmiOpResult::TooManyScreens: {
         QJsonObject e;
         e[QLatin1String("error")]      = QStringLiteral("too many screens");
-        e[QLatin1String("maxScreens")] = maxScreens;
+        e[QLatin1String("maxScreens")] = Hmi::kMaxScreens;
         return QHttpServerResponse(e, QHttpServerResponse::StatusCode::Conflict);
     }
     default:
@@ -5264,7 +5262,7 @@ bool hmiImportFail(HmiImportFile &f, QHttpServerResponse::StatusCode code, const
 // Structure checks only; tag-to-register linking is reported
 // separately because missing registers are skipped, not refused.
 //-----------------------------------------------------------//
-bool parseHmiImportFile(const QByteArray &body, int maxScreens, HmiImportFile &f)
+bool parseHmiImportFile(const QByteArray &body, HmiImportFile &f)
 {
     using Code = QHttpServerResponse::StatusCode;
 
@@ -5320,10 +5318,10 @@ bool parseHmiImportFile(const QByteArray &body, int maxScreens, HmiImportFile &f
     }
 
     const QJsonArray screens = sv.toArray();
-    if (screens.size() > maxScreens)
+    if (screens.size() > Hmi::kMaxScreens)
         return hmiImportFail(f, Code::Conflict,
                              QStringLiteral("too many screens: %1 (maxScreens %2)")
-                                 .arg(screens.size()).arg(maxScreens));
+                                 .arg(screens.size()).arg(Hmi::kMaxScreens));
 
     QSet<QString> screenIds;
     for (const QJsonValue &v : screens) {
@@ -5497,14 +5495,12 @@ QHttpServerResponse ApiServer::handlePostHmiImport(const QHttpServerRequest &req
 {
     if (auto err = requireAuth(request, RequiredRole::ManagerOrAbove)) return std::move(*err);
 
-    const int maxScreens = loadConfig(QStringLiteral(SR_CONFIG_FILE)).hmi.maxScreens;
-
     HmiImportFile file;
-    if (!parseHmiImportFile(request.body(), maxScreens, file)) {
+    if (!parseHmiImportFile(request.body(), file)) {
         QJsonObject e;
         e[QLatin1String("error")] = file.error;
         if (file.status == QHttpServerResponse::StatusCode::Conflict)
-            e[QLatin1String("maxScreens")] = maxScreens;
+            e[QLatin1String("maxScreens")] = Hmi::kMaxScreens;
         return QHttpServerResponse(e, file.status);
     }
 

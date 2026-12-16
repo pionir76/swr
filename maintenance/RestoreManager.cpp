@@ -4,6 +4,7 @@
 #include "../config/AppConfig.h"
 #include "../data_collection/database/DeviceDatabase.h"
 #include "../data_collection/polling/PollingManager.h"
+#include "../hmi/HmiExpr.h"
 #include "../utils/Logger.h"
 
 #include <QBuffer>
@@ -341,6 +342,18 @@ bool RestoreManager::apply(const QString &restoreId,
                           .arg(registersArr.size()).arg(SR_MAX_REGISTERS));
     const QJsonArray  usersArr     = usersDoc.array();
     const QJsonObject hmiObj       = hmiDoc.object();
+
+    // Same HMI limits as creating screens and tags from the web.
+    if (options.hmi) {
+        const int screens = hmiObj.value(QLatin1String("screens")).toArray().size();
+        const int tags    = hmiObj.value(QLatin1String("tags")).toArray().size();
+        if (screens > Hmi::kMaxScreens)
+            return reject(QStringLiteral("backup has %1 HMI screens; this device takes at most %2")
+                              .arg(screens).arg(Hmi::kMaxScreens));
+        if (tags > Hmi::kMaxTags)
+            return reject(QStringLiteral("backup has %1 HMI tags; this device takes at most %2")
+                              .arg(tags).arg(Hmi::kMaxTags));
+    }
 
     //-----------------------------------------------------------//
     // 5. DB (devices + registers + users + hmi)

@@ -37,8 +37,6 @@ AppConfig factoryDefaultConfig()
     cfg.loginSecurity.minPasswordLength     = 8;
     cfg.loginSecurity.autoLogout            = true;
 
-    cfg.hmi.maxScreens = 50;
-
     return cfg;
 }
 
@@ -153,10 +151,6 @@ AppConfig loadConfig(const QString &filePath)
     // trend
     config.trend = trendConfigFromJson(root.value(QLatin1String("trend")).toObject());
 
-    // hmi
-    const QJsonObject hmi = root.value(QLatin1String("hmi")).toObject();
-    config.hmi.maxScreens = hmi.value(QLatin1String("maxScreens")).toInt(50);
-
     return config;
 }
 
@@ -190,16 +184,12 @@ bool saveConfig(const QString &filePath, const AppConfig &config, QString &error
 
     const QJsonObject tr = trendConfigToJson(config.trend);
 
-    QJsonObject hmi;
-    hmi[QLatin1String("maxScreens")] = config.hmi.maxScreens;
-
     QJsonObject root;
     root[QLatin1String("serial")]         = serial;
     root[QLatin1String("system")]         = sys;
     root[QLatin1String("modbus_server")]  = mbs;
     root[QLatin1String("login_security")] = ls;
     root[QLatin1String("trend")]          = tr;
-    root[QLatin1String("hmi")]            = hmi;
 
     //-----------------------------------------------------------//
     // Write a temporary file, flush it to flash and rename it over

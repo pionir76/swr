@@ -23,6 +23,7 @@ namespace Hmi {
 
 // Limits checked when a tag is saved or imported.
 constexpr int kMaxTags      = 1000;   // all HMI tags, every kind
+constexpr int kMaxScreens   = 10;     // HMI screens (2026-12-16; was config hmi.maxScreens 50)
 constexpr int kExprMaxNodes = 64;     // nodes in one expression
 constexpr int kExprMaxRefs  = 32;     // distinct tags one expression refers to
 constexpr int kExprMaxDepth = 8;      // expr -> expr chain length
