@@ -4,7 +4,17 @@
 
 SWR100은 현장 장비의 데이터를 모아 웹 화면과 Modbus TCP로 제공하는 **통신 변환 게이트웨이**입니다.
 
-온도조절기, 기록계, PLC 같은 장비를 RS-485와 이더넷으로 주기적으로 읽어 내부 레지스터 테이블에 모읍니다. 모은 값은 웹 브라우저로 바로 볼 수 있고, 상위 시스템(SCADA, HMI)이 Modbus TCP로 가져갈 수 있습니다. PC에 따로 프로그램을 설치할 필요가 없습니다.
+- 현장 장비를 최대 10대, 레지스터를 최대 500개까지 연결해 수집합니다.
+- RS-485 포트 1개와 이더넷 포트 2개(필드, 서비스)로 현장 장비와 상위 시스템을 함께 연결합니다.
+- Modbus RTU·ASCII·TCP와 삼원테크 전용 프로토콜(PC-Link, PC-Link SUM)을 지원합니다. 프로토콜이 다른 장비도 한 대에 섞어 연결할 수 있습니다.
+- PC에 따로 프로그램을 설치하지 않고 웹 브라우저만으로 설정하고 모니터링합니다.
+- 상위 시스템(SCADA, HMI, PLC)과는 Modbus TCP로 통신합니다. 모든 값에 통합 주소가 붙으므로 상위 시스템은 장비의 프로토콜과 상관없이 값을 읽고 쓸 수 있습니다.
+- 필요한 레지스터만 골라 등록해 통신합니다. 주소가 이어진 레지스터는 한 번에 묶어 읽어 수집 시간을 줄입니다.
+- 최대 16개 값을 1~60초 주기로 기록하는 트렌드 기능이 있습니다. 파일 하나에 최대 1GByte, 1초 주기로 약 1년 치를 기록합니다.
+- 수집한 값을 그래픽 화면으로 보고 조작하는 HMI 화면을 최대 10개까지 만들 수 있습니다.
+- 장비의 통신 이상을 스스로 감지해 전면 램프와 화면, 로그로 알립니다.
+- 사용자를 관리자·매니저·일반사용자 세 등급으로 나누어 쓸 수 있는 기능을 제한합니다.
+- 설정 백업·복원과 펌웨어 업데이트를 웹 화면에서 처리합니다.
 
 ![SWR100](SWR100.png "plain w50")
 
@@ -12,7 +22,7 @@ SWR100은 현장 장비의 데이터를 모아 웹 화면과 Modbus TCP로 제�
 
 <figure class="fig diagram">
 <svg viewBox="0 0 760 330" width="100%" font-family="Malgun Gothic, sans-serif" font-size="13">
-<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1463c4"/></marker></defs>
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#1463c4"/></marker></defs>
 <text x="110" y="20" text-anchor="middle" font-weight="700" fill="#0e2238">현장 장비 (수집)</text>
 <text x="380" y="20" text-anchor="middle" font-weight="700" fill="#0e2238">SWR100</text>
 <text x="650" y="20" text-anchor="middle" font-weight="700" fill="#0e2238">상위 (제공)</text>
@@ -40,13 +50,13 @@ SWR100은 현장 장비의 데이터를 모아 웹 화면과 Modbus TCP로 제�
 <text x="650" y="202" text-anchor="middle" font-weight="700">상위 시스템</text>
 <text x="650" y="224" text-anchor="middle" fill="#5b6776" font-size="12">SCADA · HMI</text>
 <text x="650" y="242" text-anchor="middle" fill="#5b6776" font-size="12">Modbus TCP 마스터</text>
-<line x1="200" y1="95" x2="288" y2="95" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<line x1="207" y1="95" x2="283" y2="95" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
 <text x="245" y="87" text-anchor="middle" fill="#1463c4" font-size="12">RS-485</text>
-<line x1="200" y1="235" x2="288" y2="235" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<line x1="207" y1="235" x2="283" y2="235" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
 <text x="245" y="227" text-anchor="middle" fill="#1463c4" font-size="12">필드 포트</text>
-<line x1="472" y1="95" x2="558" y2="95" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<line x1="477" y1="95" x2="553" y2="95" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
 <text x="515" y="87" text-anchor="middle" fill="#1463c4" font-size="12">HTTP</text>
-<line x1="472" y1="235" x2="558" y2="235" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<line x1="477" y1="235" x2="553" y2="235" stroke="#1463c4" stroke-width="2" marker-end="url(#ar)" marker-start="url(#ar)"/>
 <text x="515" y="227" text-anchor="middle" fill="#1463c4" font-size="12">Modbus TCP</text>
 <text x="515" y="318" text-anchor="middle" fill="#5b6776" font-size="12">서비스 포트 또는 필드 포트</text>
 </svg>
@@ -64,7 +74,7 @@ SWR100은 현장 장비의 데이터를 모아 웹 화면과 Modbus TCP로 제�
 |---|---|
 | 데이터 수집 | 장비 최대 10대, 레지스터 최대 500개를 주기적으로 읽습니다. 주소가 이어진 레지스터는 한 번에 묶어 읽어 통신 횟수를 줄입니다. |
 | 실시간 모니터링 | 웹 화면에서 모든 값을 실시간으로 보고, 쓰기 가능한 레지스터에 값을 씁니다. |
-| 트렌드 기록 | 최대 16개 값을 1~60초 주기로 기록하고 그래프로 봅니다. 1초 주기로 5년 넘게 보관합니다. |
+| 트렌드 기록 | 최대 16개 값을 1~60초 주기로 기록하고 그래프로 봅니다. 최대 1GByte, 약 1년의 데이터를 한 번에 기록할 수 있습니다(1초 기록 주기일 때). |
 | HMI 화면 | 수집한 값을 그래픽 화면으로 꾸며서 보고 조작합니다. |
 | Modbus TCP 서버 | 상위 시스템이 통합 주소로 값을 읽고 씁니다. 프로토콜이 다른 장비도 Modbus TCP 하나로 묶어 제공합니다. |
 | 사용자 관리 | 관리자·매니저·일반사용자 세 등급으로 쓸 수 있는 기능을 나눕니다. |
@@ -77,12 +87,22 @@ SWR100은 현장 장비의 데이터를 모아 웹 화면과 Modbus TCP로 제�
 | Modbus RTU | RS-485 | |
 | Modbus ASCII | RS-485 | |
 | Modbus TCP | 이더넷 | |
-| PC-Link | RS-485 | 삼원테크 장비 |
-| PC-Link SUM | RS-485, 이더넷(TCP) | 삼원테크 장비 |
+| PC-Link | RS-485 | 삼원테크 전용 프로토콜 |
+| PC-Link SUM | RS-485, 이더넷(TCP) | 삼원테크 전용 프로토콜 |
 
 자세한 내용은 부록 C를 보십시오.
 
-## 1.5 구성품
+## 1.5 제품과 부속품 확인
+
+포장을 연 뒤 아래 구성품이 모두 들어 있는지 확인하십시오. 파손된 것이나 빠진 것이 있으면 구입처나 당사 영업부로 연락해 주십시오.
+
+<div class="parts-box">
+<div class="part"><div class="part-label">본체 (SWR100)</div><div class="part-img tall"></div></div>
+<div class="part-col">
+<div class="part"><div class="part-label">부속품</div><div class="part-img"></div><div class="part-note">&nbsp;</div></div>
+<div class="part"><div class="part-label">사용 설명서</div><div class="part-img"></div></div>
+</div>
+</div>
 
 > **자료 필요**
-> 포장 구성품 목록(본체, 설명서, 단자대 등)을 확인해 넣어야 합니다.
+> 구성품 그림과 부속품 이름·수량·용도를 받으면 위 칸을 채웁니다.

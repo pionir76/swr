@@ -162,3 +162,20 @@ blockquote.callout ul { margin: 0.8mm 0; }
   .pagedjs_pages { display: flex; flex-direction: column; align-items: center; gap: 6mm; padding: 6mm 0; }
   .pagedjs_page { background: #fff; box-shadow: 0 1mm 4mm rgba(0,0,0,.35); }
 }
+
+/* 안전 표시 표 */
+table.symbols td:first-child { width: 20mm; text-align: center; vertical-align: middle; }
+table.symbols td:nth-child(2) { width: 24mm; font-weight: 700; vertical-align: middle; }
+table.symbols td { vertical-align: middle; }
+table.symbols tbody tr td { background: #fff; }
+table.symbols svg { display: block; margin: 0 auto; }
+
+/* 구성품 칸 (그림이 오면 .part-img 안에 넣는다) */
+.parts-box { display: flex; gap: 5mm; border: 0.8mm solid #aab4c0; border-radius: 4mm; padding: 5mm; margin: 4mm 0 5mm; break-inside: avoid; }
+.parts-box > .part, .parts-box > .part-col { flex: 1; }
+.part-col { display: flex; flex-direction: column; gap: 5mm; }
+.part-label { display: inline-block; font-size: 8.8pt; font-weight: 700; background: #e3e8ef; border: 0.25mm solid #aab4c0; padding: 0.6mm 3mm; margin-bottom: 2mm; }
+.part-img { height: 38mm; border: 0.3mm dashed #c5ceda; border-radius: 2mm; background: #fafbfd; display: flex; align-items: center; justify-content: center; }
+.part-img.tall { height: 96mm; }
+.part-img img { max-width: 92%; max-height: 92%; }
+.part-note { font-size: 8.6pt; color: var(--muted); margin-top: 1.2mm; min-height: 4mm; }

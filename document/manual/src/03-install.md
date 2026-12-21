@@ -32,20 +32,49 @@
 ## 3.4 RS-485 배선
 
 <figure class="fig diagram">
-<svg viewBox="0 0 720 190" width="92%" font-family="Malgun Gothic, sans-serif" font-size="13">
-<rect x="20" y="40" width="130" height="100" rx="6" fill="#0e2238"/><text x="85" y="84" text-anchor="middle" fill="#fff" font-weight="700">SWR100</text><text x="85" y="104" text-anchor="middle" fill="#9fb6d1" font-size="12">마스터</text>
-<g fill="#f3f6fa" stroke="#c5ceda"><rect x="260" y="40" width="110" height="100" rx="6"/><rect x="420" y="40" width="110" height="100" rx="6"/><rect x="580" y="40" width="110" height="100" rx="6"/></g>
-<g text-anchor="middle"><text x="315" y="84" font-weight="700">장비 1</text><text x="315" y="104" fill="#5b6776" font-size="12">국번 1</text>
-<text x="475" y="84" font-weight="700">장비 2</text><text x="475" y="104" fill="#5b6776" font-size="12">국번 2</text>
-<text x="635" y="84" font-weight="700">장비 n</text><text x="635" y="104" fill="#5b6776" font-size="12">국번 n</text></g>
-<g stroke="#1463c4" stroke-width="2" fill="none"><path d="M150,160 H635"/><path d="M150,174 H635" stroke="#b86200"/>
-<path d="M150,160 V125 M315,160 V140 M475,160 V140 M635,160 V140"/><path d="M165,174 V125 M330,174 V140 M490,174 V140 M650,174 V140 M635,174 H650" stroke="#b86200"/></g>
-<text x="205" y="154" fill="#1463c4" font-size="12">A(+)</text><text x="205" y="188" fill="#b86200" font-size="12">B(−)</text>
+<svg viewBox="0 0 760 305" width="96%" font-family="Malgun Gothic, sans-serif" font-size="13">
+<g stroke-width="2" fill="none">
+<path d="M150,80 H620" stroke="#1463c4"/><path d="M150,105 H660" stroke="#b86200"/><path d="M150,130 H700" stroke="#5b6776"/>
+<rect x="20" y="30" width="140" height="140" rx="6" fill="#0e2238" stroke="none"/>
+<text x="90" y="52" text-anchor="middle" fill="#fff" font-weight="700" stroke="none">SWR100</text>
+<text x="90" y="160" text-anchor="middle" fill="#9fb6d1" font-size="11.5" stroke="none">RS-485 단자 (윗면)</text>
+<g fill="#fff" stroke="none" font-size="12.5" text-anchor="end"><text x="134" y="84.5">TX</text><text x="134" y="109.5">RX</text><text x="134" y="134.5">SG</text></g>
+<g fill="#fff"><circle cx="150" cy="80" r="6" stroke="#1463c4"/><circle cx="150" cy="105" r="6" stroke="#b86200"/><circle cx="150" cy="130" r="6" stroke="#5b6776"/></g>
+<rect x="230" y="210" width="140" height="84" rx="6" fill="#f3f6fa" stroke="#c5ceda"/>
+<g font-size="11.5" text-anchor="middle" fill="#17202b"><text x="260" y="236">(+)</text><text x="300" y="236">(−)</text><text x="340" y="236">SG</text></g>
+<text x="300" y="262" text-anchor="middle" font-weight="700" fill="#17202b">장비 1</text><text x="300" y="280" text-anchor="middle" fill="#5b6776" font-size="12">국번 1</text>
+<path d="M260,80 V210" stroke="#1463c4"/><path d="M300,105 V210" stroke="#b86200"/><path d="M340,130 V210" stroke="#5b6776"/>
+<circle cx="260" cy="80" r="3.5" fill="#1463c4" stroke="none"/><circle cx="300" cy="105" r="3.5" fill="#b86200" stroke="none"/><circle cx="340" cy="130" r="3.5" fill="#5b6776" stroke="none"/>
+<g fill="#fff"><circle cx="260" cy="210" r="6" stroke="#1463c4"/><circle cx="300" cy="210" r="6" stroke="#b86200"/><circle cx="340" cy="210" r="6" stroke="#5b6776"/></g>
+<rect x="410" y="210" width="140" height="84" rx="6" fill="#f3f6fa" stroke="#c5ceda"/>
+<g font-size="11.5" text-anchor="middle" fill="#17202b"><text x="440" y="236">(+)</text><text x="480" y="236">(−)</text><text x="520" y="236">SG</text></g>
+<text x="480" y="262" text-anchor="middle" font-weight="700" fill="#17202b">장비 2</text><text x="480" y="280" text-anchor="middle" fill="#5b6776" font-size="12">국번 2</text>
+<path d="M440,80 V210" stroke="#1463c4"/><path d="M480,105 V210" stroke="#b86200"/><path d="M520,130 V210" stroke="#5b6776"/>
+<circle cx="440" cy="80" r="3.5" fill="#1463c4" stroke="none"/><circle cx="480" cy="105" r="3.5" fill="#b86200" stroke="none"/><circle cx="520" cy="130" r="3.5" fill="#5b6776" stroke="none"/>
+<g fill="#fff"><circle cx="440" cy="210" r="6" stroke="#1463c4"/><circle cx="480" cy="210" r="6" stroke="#b86200"/><circle cx="520" cy="210" r="6" stroke="#5b6776"/></g>
+<rect x="590" y="210" width="140" height="84" rx="6" fill="#f3f6fa" stroke="#c5ceda"/>
+<g font-size="11.5" text-anchor="middle" fill="#17202b"><text x="620" y="236">(+)</text><text x="660" y="236">(−)</text><text x="700" y="236">SG</text></g>
+<text x="660" y="262" text-anchor="middle" font-weight="700" fill="#17202b">장비 n</text><text x="660" y="280" text-anchor="middle" fill="#5b6776" font-size="12">국번 n</text>
+<path d="M620,80 V210" stroke="#1463c4"/><path d="M660,105 V210" stroke="#b86200"/><path d="M700,130 V210" stroke="#5b6776"/>
+<circle cx="620" cy="80" r="3.5" fill="#1463c4" stroke="none"/><circle cx="660" cy="105" r="3.5" fill="#b86200" stroke="none"/><circle cx="700" cy="130" r="3.5" fill="#5b6776" stroke="none"/>
+<g fill="#fff"><circle cx="620" cy="210" r="6" stroke="#1463c4"/><circle cx="660" cy="210" r="6" stroke="#b86200"/><circle cx="700" cy="210" r="6" stroke="#5b6776"/></g>
+<ellipse cx="197" cy="105" rx="10" ry="42" stroke="#5b6776" stroke-width="1.5"/>
+<path d="M197,63 V46" stroke="#5b6776" stroke-width="1.2"/>
+</g>
+<text x="176" y="38" text-anchor="start" fill="#5b6776" font-size="12">실드된 통신 케이블</text>
 </svg>
 <figcaption>RS-485 배선 (한 줄로 이어 연결)</figcaption>
 </figure>
 
-- 장비들을 **한 줄로 이어서**(멀티드롭) 연결합니다. A(+)는 A(+)끼리, B(−)는 B(−)끼리 연결합니다.
+- SWR100의 RS-485 단자는 제품 윗면에 있는 3핀 단자(TX, RX, SG)입니다.
+- 장비들을 **한 줄로 이어서**(멀티드롭) 연결합니다. SWR100의 TX는 각 장비의 (+) 단자에, RX는 (−) 단자에, SG는 SG 단자에 연결합니다.
+
+| 핀 | 신호명 | 연결할 장비 단자 |
+|---|---|---|
+| TX | 송수신 데이터 (+) | (+) |
+| RX | 송수신 데이터 (−) | (−) |
+| SG | 시그널 그라운드 | SG |
+
 - 같은 버스의 장비는 **국번이 서로 달라야** 하고, **통신 속도·데이터 비트·패리티·정지 비트가 모두 같아야** 합니다. SWR100 쪽 설정은 14.2절을 보십시오.
 - 한 버스에는 여러 프로토콜의 장비를 함께 연결할 수 있습니다. 프로토콜은 장비마다 지정합니다(6.2절).
 
@@ -60,7 +89,7 @@
 | 정지 비트 | 1, 2 | 1 |
 
 > **자료 필요**
-> 종단 저항(내장 여부, 설정 방법), 권장 케이블, 최대 배선 길이, SG 단자 연결 방법이 필요합니다.
+> TX·RX 핀과 장비의 (+)·(−) 단자의 대응(극성), 핀 번호와 배열, 종단 저항(내장 여부, 설정 방법), 권장 케이블, 실드 접지 방법, 최대 배선 길이가 필요합니다.
 
 ## 3.5 이더넷 연결
 
