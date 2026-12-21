@@ -1,0 +1,19 @@
+RS485 설정
+serial
+Device
+Baudrate
+9600
+19200
+38400
+57600
+115200
+Parity
+none
+even
+odd
+Stop bits
+1
+2
+Data bits
+7
+8

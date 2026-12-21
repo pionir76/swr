@@ -1,0 +1,144 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:48:16
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+시스템 설정
+
+네트워크 상태를 확인하고 RS485, Modbus TCP Server 설정을 관리합니다.
+
+네트워크
+시스템 유지보수
+트렌드
+HMI
+↻ 재시작
+네트워크 인터페이스
+network
+필드 포트
+
+현장 장비 통신용 네트워크
+
+● 연결됨 · 100Mbps Full
+IP 주소
+192.168.0.150 / 24 (255.255.255.0)
+게이트웨이
+192.168.0.1
+DNS
+8.8.8.8
+MAC
+D2:F7:4C:56:C7:90
+누적 수신 / 송신
+960.5 MB / 600.9 MB
+주소 설정
+서비스 포트
+
+서비스 및 유지보수 접속용 네트워크
+
+● 연결됨 · 100Mbps Full
+IP 주소
+192.168.1.150 / 24 (255.255.255.0)
+게이트웨이
+—
+DNS
+—
+MAC
+36:65:B9:37:50:59
+누적 수신 / 송신
+15.2 MB / 1.3 MB
+주소 설정
+RS485 설정
+serial
+Device
+Baudrate
+9600
+19200
+38400
+57600
+115200
+Parity
+none
+even
+odd
+Stop bits
+1
+2
+Data bits
+7
+8
+Modbus TCP Server
+사용 안 함
+사용 여부
+Port
+Slave ID
+
+상위 장치(마스터)는 동시에 최대 4개까지 연결할 수 있습니다.
+
+▣ 저장
+↻ 초기화
+ⓘ 일부 설정은 저장 후 애플리케이션 재시작 또는 시스템 재부팅 후 적용됩니다. RS485·Modbus TCP Server 설정 변경은 현재 통신 상태에 영향을 줄 수 있습니다.
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 9%
+메모리 11%
+디스크 9%
+V01R000

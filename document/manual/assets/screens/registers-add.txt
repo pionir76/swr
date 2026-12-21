@@ -1,0 +1,53 @@
+레지스터 추가
+×
+태그명 *
+표시명
+타입 *
+Holding Register
+Input Register
+Coil
+Discrete Input
+주소
+길이
+1 Word (16bit)
+2 Word (32bit)
+3 Word (48bit)
+4 Word (64bit)
+단위
+없음
+°C (섭씨)
+°F (화씨)
+%
+Pa
+kPa
+%RH
+mV
+V
+Ω
+mmHg
+kgf
+스케일
+100
+10
+1
+0.1
+0.01
+0.001
+바이트 오더
+장비 설정 따름
+Big Endian
+Little Endian
+읽기/쓰기 속성
+읽기 전용
+쓰기 가능
+부호
+없음
+있음
+최소값
+최대값
+통합 주소
+자동
+수동
+중복 확인
+취소
+추가

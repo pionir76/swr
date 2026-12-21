@@ -1,0 +1,244 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:45
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+기록 중
+|
+261216_135542
+|
+2026-12-16 13:55
+|
+431,523개
+|
+119:52:03
+|
+1초 간격
+|
+13.6 MB
+|
+시스템 저장공간
+9.2%
+■ 기록 중지
+저장 파일
+↺
+REC
+261216_135542
+2026-12-16 13:55 ~ 2026-12-21 13:47
+13.6 MB · 16ch · 1s
+261216_135020
+2026-12-16 13:50 ~ 13:55
+10.4 KB · 16ch · 1s
+✕
+261216_134823
+2026-12-16 13:48 ~ 13:49
+3.2 KB · 16ch · 1s
+✕
+261216_134734
+2026-12-16 13:47 ~ 13:47
+1.1 KB · 16ch · 1s
+✕
+261216_134016
+2026-12-16 13:40 ~ 13:47
+14.1 KB · 16ch · 1s
+✕
+261216_133427
+2026-12-16 13:34 ~ 13:40
+11.3 KB · 16ch · 1s
+✕
+261216_133251
+2026-12-16 13:32 ~ 13:34
+3.1 KB · 16ch · 1s
+✕
+261216_133102
+2026-12-16 13:31 ~ 13:32
+4.0 KB · 16ch · 1s
+✕
+261216_132154
+2026-12-16 13:21 ~ 13:30
+17.7 KB · 16ch · 1s
+✕
+261209_140545
+2026-12-09 14:05 ~ 2026-12-16 13:21
+19.0 MB · 16ch · 1s
+✕
+261204_101158
+2026-12-04 10:11 ~ 2026-12-09 13:31
+14.0 MB · 16ch · 1s
+✕
+261204_100100
+2026-12-04 10:01 ~ 10:11
+21.6 KB · 16ch · 1s
+✕
+261203_142415
+2026-12-03 14:24 ~ 2026-12-04 10:00
+2.2 MB · 16ch · 1s
+✕
+261203_135613
+2026-12-03 13:56 ~ 14:17
+41.9 KB · 16ch · 1s
+✕
+LIVE
+2026-12-16 13:44 ~ 2026-12-16 13:55
+👁
+CH01
+TEMI_HUMI_NPV
+100.0 %
+▲100.0
+▼100.0
+👁
+CH02
+TEMI_TEMP_MV
+0.0 %
+▲0.0
+▼0.0
+👁
+CH03
+TEMI_CTR_STS
+4096
+▲4096
+▼4096
+👁
+CH04
+SPORLAN_FW_REV
+0
+▲0
+▼0
+👁
+CH05
+SPORLAN_LOVT
+0 °F
+▲0
+▼0
+👁
+CH06
+SPORLAN_SUPERHE
+6548.6 °F
+▲6548.6
+▼6548.6
+👁
+CH07
+SPORLAN_SUCTION
+6547.6 kPa
+▲6547.6
+▼6547.6
+👁
+CH08
+SPORLAN_SAT_TEM
+6547.6 °F
+▲6547.6
+▼6547.6
+👁
+CH09
+SPORLAN_SUCTION
+0.0 °C
+▲0.0
+▼0.0
+👁
+CH10
+SPORLAN_VALVE_P
+6547.6 %
+▲6547.6
+▼6547.6
+👁
+CH11
+SPORLAN_SYSTEM_
+8
+▲8
+▼8
+👁
+CH12
+SPORLAN_ALARM_S
+18482
+▲18482
+▼18482
+👁
+CH13
+TEMI_TS_STS
+0
+▲0
+▼0
+👁
+CH14
+SDR_CH5_PV
+98.0 kPa
+▲98.1
+▼97.9
+👁
+CH15
+SDR_CH4_PV
+98.2 V
+▲98.3
+▼98.1
+👁
+CH16
+SDR NOW STS
+2
+▲2
+▼2
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 35%
+메모리 12%
+디스크 9%
+V01R000

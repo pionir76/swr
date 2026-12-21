@@ -1,0 +1,118 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:52
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+로그
+
+시스템 이벤트 및 통신 오류 기록을 조회합니다.
+
+레벨
+전체
+INFO
+WARN
+ERROR
+시작일
+종료일
+조회
+초기화
+☷
+전체
+15
+i
+INFO
+15
+!
+WARN
+0
+×
+ERROR
+0
+로그 목록
+(15건)
+시간	레벨	메시지
+2026-12-21 13:47:06	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:45:55	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:45:50	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:45:17	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:44:33	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:42:54	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:41:24	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:39:59	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:38:36	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:34:17	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:26:30	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:26:03	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:18:50	INFO	User logged out: admin from ::ffff:127.0.0.1
+2026-12-21 13:18:41	INFO	User logged in: admin from ::ffff:127.0.0.1
+2026-12-21 13:18:41	INFO	Session expired: admin
+1–15 / 전체 15건
+‹
+1
+›
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 18%
+메모리 11%
+디스크 9%
+V01R000

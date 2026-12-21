@@ -1,0 +1,132 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:49
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+HMI 빌더
+
+장비 값을 그래픽 화면으로 표시·조작합니다.
+
+갱신 오후 1:47:49
+전체 화면
+✎ 디자인
+CLIMA-LINK
+챔버 통합 관제 시스템
+메인 챔버
+메인
+운전 현황
+경보 설정
+온도제어
+메인 챔버 · TEMI2KMF
+프로그램 정지
+TEMP PV
+888.88
+!24.71°C
+HUMI PV
+888.8
+100.0%
+운전 설정
+PT NO.
+1
+TSP
+24.71°C
+운전 설정
+경보
+온도 경보 1
+TEMP AL1 DLY
+04:56
+경보 1 온도측 대기 시간 (분:초) — 눌러서 변경
+경보 발생 내역
+경보 보기
+고온실 · NOVA
+운전 상태 · 온도 · 경보
+운전 상태
+정지
+현재값 (PV)
+27°C
+설정값 (SP)
+45°C
+운전 SP
+2
+PID
+1
+경보 상태
+AL1
+AL2
+AL3
+AL4
+히터단선
+루프단선
+입력이상
+바로 가기
+예제 화면
+시간표시 예제
+CLIMA-LINK · Powered by SmartRoute
+888.8
+100.0%
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 9%
+메모리 11%
+디스크 9%
+V01R000

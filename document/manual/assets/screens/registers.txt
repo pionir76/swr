@@ -1,0 +1,174 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:30
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+레지스터 관리
+
+장비별 레지스터 항목을 관리합니다.
+
++ 레지스터 추가
+− 선택 삭제
+장비 선택
+메인챔버 온습도조절기 (TEMI2KMF)
+센서 측정값 수집용 레코더 (SDR100E)
+보조룸 온도제어기 (SPORLAN)
+고온실 온도제어기 (NOVA)
+전체 타입
+Holding Register
+Input Register
+Coil
+Discrete Input
+레지스터 목록
+90개 · 전체 139 / 500
+	태그명	표시명	주소	타입	길이	단위	스케일	속성	통합 주소
+	TEMI_HUMI_NPV	현재 습도 PV	00004	Holding Register	1	%	0.1	읽기 전용	40003
+	NOWSTS	메인룸 운전상태	00009	Holding Register	1	-	1	쓰기 가능	40004
+	TEMI_TEMP_MV	온도 제어 출력	00006	Holding Register	1	%	0.1	읽기 전용	40005
+	TEMI_CTR_STS	운전 표시 비트	00015	Holding Register	1	-	1	읽기 전용	40006
+	TEMI_TEMP_NPV	현재 온도 PV	00000	Holding Register	1	°C	0.01	읽기 전용	40032
+	TEMI_WET_NPV	현재 습구온도 PV	00002	Holding Register	1	°C	0.01	읽기 전용	40033
+	TEMI_TS_STS	타임시그널 비트	00011	Holding Register	1	-	1	읽기 전용	40034
+	TEMI_TEMP_NSP	현재 온도 SP	00001	Holding Register	1	°C	0.01	읽기 전용	40065
+	TEMI_WET_NSP	현재 습구온도 SP	00003	Holding Register	1	°C	0.01	읽기 전용	40066
+	TEMI_HUMI_NSP	현재 습도 SP	00005	Holding Register	1	%	0.1	읽기 전용	40067
+	TEMI_HUMI_MV	습도 제어 출력	00007	Holding Register	1	%	0.1	읽기 전용	40068
+	TEMI_C_PID	PID 번호	00008	Holding Register	1	-	1	읽기 전용	40069
+	TEMI_IS_STS	이너시그널 비트	00010	Holding Register	1	-	1	읽기 전용	40070
+	TEMI_ALM_STS	경보시그널 비트	00012	Holding Register	1	-	1	읽기 전용	40071
+	TEMI_ONOFF_STS	ON/OFF 시그널 비트	00013	Holding Register	1	-	1	읽기 전용	40072
+	TEMI_DOCTR_STS	운전 출력 비트	00014	Holding Register	1	-	1	읽기 전용	40073
+	TEMI_DO_STS1	DO 출력 비트	00016	Holding Register	1	-	1	읽기 전용	40074
+	TEMI_DI_DATA1	DI 에러 비트	00020	Holding Register	1	-	1	읽기 전용	40075
+	TEMI_ADERR_STS	입력 에러 비트	00024	Holding Register	1	-	1	읽기 전용	40076
+	TEMI_RUN_TIME_H	운전 시간(시)	00032	Holding Register	1	h	1	읽기 전용	40077
+전체 90개 중 1–20 표시
+‹
+1
+2
+3
+4
+5
+›
+10 / 페이지
+20 / 페이지
+50 / 페이지
+레지스터 상세 정보
+선택 항목
+태그명
+표시명
+주소
+타입
+Holding Register
+Input Register
+Coil
+Discrete Input
+길이
+1 Word (16bit)
+2 Word (32bit)
+3 Word (48bit)
+4 Word (64bit)
+단위
+없음
+°F (화씨)
+°C (섭씨)
+%
+Pa
+kPa
+%RH
+mV
+V
+Ω
+mmHg
+kgf
+스케일
+100
+10
+1
+0.1
+0.01
+0.001
+바이트 오더
+장비 설정 따름
+Big Endian
+Little Endian
+읽기/쓰기 속성
+읽기 전용
+쓰기 가능
+부호
+없음
+있음
+최소값
+최대값
+통합 주소
+자동
+수동
+중복 확인
+저장
+삭제
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 5%
+메모리 11%
+디스크 9%
+V01R000

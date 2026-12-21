@@ -1,0 +1,192 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:57
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+사용자 관리
+
+시스템 접속 계정과 권한을 관리합니다.
+
+이력 삭제
+＋ 사용자 추가
+전체 사용자
+5
+✓
+활성 사용자
+3
+비활성 사용자
+1
+🛡
+관리자
+2
+◷
+최근 로그인
+admin / 2026-12-21 13:47
+⌕
+권한
+전체
+관리자
+매니저
+일반사용자
+상태
+전체
+사용
+비활성
+잠김
+필터 초기화
+사용자 목록
+총 5명
+상태	사용자 ID	이름	권한	설명	마지막 로그인
+사용	admin	Administrator	관리자	Default administrator account	2026-12-21 13:47
+잠김	test1	홍길동	매니저	안전 시설 관리자	—
+비활성	test2	김철수	일반사용자	시설 책임자	—
+사용	test3	이영희	관리자	안전 관리자	—
+사용	user01	김철수	매니저	—	2026-12-07 08:00
+선택 사용자 정보
+사용자 ID
+이름
+권한
+관리자
+매니저
+일반사용자
+상태
+사용
+비활성
+잠김
+설명
+비밀번호 리셋
+저장
+삭제
+최근 로그인 이력
+시간	사용자 ID	결과	IP 주소
+2026-12-21 13:47	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:45	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:45	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:45	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:44	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:42	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:41	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:39	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:38	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:34	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:26	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:26	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:18	admin	성공	::ffff:127.0.0.1
+2026-12-21 13:18	admin	성공	::ffff:127.0.0.1
+2026-12-17 09:49	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:53	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:47	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:40	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:40	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:40	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:34	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:31	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:25	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:24	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:21	admin	성공	::ffff:127.0.0.1
+2026-12-16 13:09	admin	성공	::ffff:127.0.0.1
+2026-12-16 11:12	admin	성공	::ffff:127.0.0.1
+2026-12-16 11:12	admin	비밀번호 오류	::ffff:127.0.0.1
+2026-12-16 11:12	admin	비밀번호 오류	::ffff:127.0.0.1
+2026-12-10 13:50	admin	성공	::ffff:127.0.0.1
+2026-12-10 10:28	admin	성공	::ffff:127.0.0.1
+2026-12-10 10:19	admin	성공	::ffff:127.0.0.1
+2026-12-10 09:57	admin	성공	::ffff:127.0.0.1
+2026-12-10 09:22	admin	성공	::ffff:127.0.0.1
+2026-12-10 08:44	admin	성공	::1
+2026-12-10 08:44	admin	성공	::ffff:127.0.0.1
+2026-12-10 08:36	admin	성공	::ffff:127.0.0.1
+2026-12-09 16:53	admin	성공	::ffff:127.0.0.1
+2026-12-09 15:42	admin	성공	::ffff:127.0.0.1
+2026-12-09 14:06	admin	성공	::ffff:127.0.0.1
+2026-12-08 14:46	admin	성공	::ffff:127.0.0.1
+2026-12-08 13:57	admin	성공	::ffff:127.0.0.1
+2026-12-08 11:50	admin	성공	::ffff:127.0.0.1
+2026-12-07 11:30	admin	성공	::ffff:192.168.0.160
+2026-12-07 11:16	admin	성공	::ffff:192.168.0.160
+2026-12-07 11:16	admin	성공	::ffff:192.168.0.160
+2026-12-07 08:00	user01	성공	::ffff:127.0.0.1
+2026-12-04 15:21	user01	성공	::ffff:127.0.0.1
+2026-12-04 14:42	user01	성공	::ffff:127.0.0.1
+2026-12-04 14:41	admin	성공	::ffff:127.0.0.1
+로그인 보안 설정
+로그인 실패 허용 횟수
+3회
+5회
+10회
+세션 타임아웃(분)
+적용 안 함
+10분
+30분
+60분
+비밀번호 최소 길이
+6자
+8자
+10자
+저장
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 11%
+메모리 11%
+디스크 9%
+V01R000

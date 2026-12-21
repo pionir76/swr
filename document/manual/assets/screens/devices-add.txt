@@ -1,0 +1,24 @@
+신규 장비 등록
+×
+장비 코드
+장비명
+표시명
+연결 방식
+SERIAL
+TCP/IP
+프로토콜
+Slave ID
+IP 주소
+TCP 포트
+타임아웃 (ms)
+폴링 주기 (ms)
+AUTO
+바이트 순서
+Big Endian
+Little Endian
+재시도 횟수
+통신 활성화
+활성
+비활성
+취소
+추가

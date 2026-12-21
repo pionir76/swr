@@ -1,0 +1,184 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:47:11
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+실시간 모니터링
+
+여러 장비에서 수집된 레지스터 값을 통합 레지스터 테이블로 실시간 표시합니다.
+
+자동 갱신
+갱신 주기
+1초
+3초
+5초
+10초
+↻ 새로고침
+마지막 갱신 :
+2026-12-21 13:47:10
+전체 통합 레지스터
+139
+✓
+정상
+138 99.3%
+!
+통신 오류
+0 0.0%
+△
+범위 초과
+1 0.7%
+◷
+미갱신
+0 0.0%
+장비 선택
+전체
+보조룸 온도제어기
+고온실 온도제어기
+메인챔버 온습도조절기
+센서 측정값 수집용 레코더
+상태
+전체
+정상
+통신 오류
+범위 초과
+미갱신
+레지스터 타입
+전체
+Holding Register
+Input Register
+Coil
+Discrete Input
+검색
+⌕
+필터 초기화
+통합 레지스터 목록
+총 139개
+상태	통합 주소	태그명	표시명	현재 값	단위	소스 장비	원본 주소	원본 타입	읽기/쓰기 모드	갱신 시각
+
+정상	40055	NOVA_SP1	설정치 1	12 (0x000C)	°C	고온실 온도제어기	00201	Holding Register	쓰기 가능	13:47:08
+
+정상	40035	SDR_CH5_PV	대기실 압력	96.8 (0x03C8)	kPa	센서 측정값 수집용 레코더	00004	Holding Register	읽기 전용	13:47:09
+
+정상	40042	NOVA_H_OUT	가열측 출력량	0.0 (0x0000)	%	고온실 온도제어기	00007	Holding Register	읽기 전용	13:47:08
+
+정상	40057	NOVA_SP3	설정치 3	70 (0x0046)	°C	고온실 온도제어기	00203	Holding Register	쓰기 가능	13:47:08
+
+정상	40010	SPORLAN_SUPERHEAT	Superheat	6548.6 (0xFFCE)	°F	보조룸 온도제어기	00002	Input Register	읽기 전용	13:47:08
+
+정상	40056	NOVA_SP2	설정치 2	45 (0x002D)	°C	고온실 온도제어기	00202	Holding Register	쓰기 가능	13:47:08
+
+정상	40069	TEMI_C_PID	PID 번호	0 (0x0000)	—	메인챔버 온습도조절기	00008	Holding Register	읽기 전용	13:47:08
+
+정상	40126	TEMI_ALM3_TPOINT	경보3 온도 경보값	150.00 (0x3A98)	°C	메인챔버 온습도조절기	00826	Holding Register	쓰기 가능	13:47:08
+
+정상	40135	TEMI_ALM3_HDLY	경보3 습도 딜레이	0 (0x0000)	s	메인챔버 온습도조절기	00835	Holding Register	쓰기 가능	13:47:08
+
+정상	40066	TEMI_WET_NSP	현재 습구온도 SP	24.76 (0x09AC)	°C	메인챔버 온습도조절기	00003	Holding Register	읽기 전용	13:47:08
+
+정상	40100	TEMI_SEG_TIME_H	세그먼트 시간(시)	0 (0x0000)	h	메인챔버 온습도조절기	02226	Holding Register	쓰기 가능	13:47:08
+
+정상	40004	NOWSTS	메인룸 운전상태	1 (0x0001)	—	메인챔버 온습도조절기	00009	Holding Register	쓰기 가능	13:47:08
+
+정상	40122	TEMI_ALM2_HHYS	경보2 습도 히스테리시스	0.5 (0x0005)	%	메인챔버 온습도조절기	00822	Holding Register	쓰기 가능	13:47:08
+
+정상	40020	SPORLAN_MANUAL_POS	수동 밸브 위치	0.2 (0x0002)	%	보조룸 온도제어기	00014	Holding Register	쓰기 가능	13:47:08
+
+정상	40073	TEMI_DOCTR_STS	운전 출력 비트	4096 (0x1000)	—	메인챔버 온습도조절기	00014	Holding Register	읽기 전용	13:47:08
+
+정상	40006	TEMI_CTR_STS	운전 표시 비트	4096 (0x1000)	—	메인챔버 온습도조절기	00015	Holding Register	읽기 전용	13:47:08
+
+정상	40085	TEMI_COMM_ERR	내부 통신 에러 비트	1540 (0x0604)	—	메인챔버 온습도조절기	00063	Holding Register	읽기 전용	13:47:08
+
+정상	40140	TEMI_ALM4_TLPOINT	경보4 온도 하한 편차	0.00 (0x0000)	°C	메인챔버 온습도조절기	00840	Holding Register	쓰기 가능	13:47:08
+
+정상	40051	NOVA_MAN_MV	수동 출력량	0.0 (0x0000)	%	고온실 온도제어기	00106	Holding Register	쓰기 가능	13:47:08
+
+정상	40133	TEMI_ALM3_HLPOINT	경보3 습도 하한 편차	0.0 (0x0000)	%	메인챔버 온습도조절기	00833	Holding Register	쓰기 가능	13:47:08
+페이지 크기
+10
+20
+50
+1–20 / 139
+‹
+1
+2
+3
+4
+5
+6
+7
+›
+● Good
+● Normal
+● Bad
+— 갱신 시각 기준 폴링 품질
+i
+
+값이 비정상으로 표시된 항목은 통신 상태 또는 범위 설정을 확인해 주세요.
+
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 10%
+메모리 11%
+디스크 9%
+V01R000

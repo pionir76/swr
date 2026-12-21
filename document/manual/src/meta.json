@@ -1,0 +1,15 @@
+{
+  "company": "SAMWONTECH",
+  "product": "SWR100",
+  "subtitle": "Smart Web Router · 통신 변환 게이트웨이",
+  "title": "사용 설명서",
+  "kind": "USER MANUAL",
+  "version": "v0.1 (초안)",
+  "date": "2026-12-21",
+  "firmware": "V01R000",
+  "coverImage": "SWR100.png",
+  "copyright": "Copyright © 2026 Samwontechnology Inc. All rights reserved.",
+  "revisions": [
+    { "version": "v0.1", "date": "2026-12-21", "note": "초안 작성 (펌웨어 V01R000 기준)" }
+  ]
+}

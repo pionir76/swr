@@ -1,0 +1,208 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:48:25
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+시스템 설정
+
+시스템 정보 확인, 시간 설정, 백업·복원, 공장 초기화를 관리합니다.
+
+네트워크
+시스템 유지보수
+트렌드
+HMI
+↻ 재시작
+ⓘ
+시스템 정보
+
+현재 시스템 버전과 기본 설정 정보
+
+시스템 버전
+Ver.01
+리비전
+Rev.000
+특주 코드
+Zcode.00
+빌드
+aafdd8d (2026-12-16 13:55)
+NTP 서버
+적용
+동기화 상태
+● 동기화됨
+|
+최대 오차
+678.0 ms
+NTP 자동 동기화
+시간대
+Asia/Seoul (UTC+9)
+Asia/Tokyo (UTC+9)
+Asia/Shanghai (UTC+8)
+Asia/Singapore (UTC+8)
+Asia/Bangkok (UTC+7)
+Asia/Kolkata (UTC+5:30)
+Asia/Dubai (UTC+4)
+Europe/London (UTC+0/+1)
+Europe/Berlin (UTC+1/+2)
+America/New_York (UTC-5/-4)
+America/Chicago (UTC-6/-5)
+America/Los_Angeles (UTC-8/-7)
+UTC
+수동 날짜/시간 (NTP를 꺼야 입력할 수 있습니다)
+적용
+
+기록 중에는 시간대·시간을 변경할 수 없습니다. 먼저 기록을 정지하세요.
+
+시스템 리소스
+CPU
+4%
+4.2 %
+온도
+53.2 °C
+부하 1m
+0.15
+부하 5m
+0.13
+MEMORY
+11%
+11.4 %
+사용
+55 MB
+전체
+484 MB
+스왑
+미사용
+DISK /
+9%
+9.2 %
+사용
+661 MB
+전체
+7.0 GB
+여유
+6.4 GB
+가동 시간
+4일 23시간
+갱신 시각
+13:48
+이더넷 포트
+·
+필드 포트
+누적 수신량
+960.6 MB
+누적 송신량
+601.1 MB
+이더넷 포트
+·
+서비스 포트
+누적 수신량
+15.2 MB
+누적 송신량
+1.3 MB
+▤
+전체 파라미터
+백업
+
+장비 4대 · 레지스터 139개
+
+내려받기
+복원
+
+백업 파일로 설정을 되돌립니다
+
+파일 선택 또는 드래그 & 드롭
+.zip
+⇪
+시스템 업데이트
+
+업데이트 파일(.hex)을 올린 뒤 적용하면 장치가 재부팅하며 업데이트합니다.
+
+지금 버전
+V01R000 aafdd8d (2026-12-16 13:55)
+마지막 업데이트
+성공 exit 0 2026-12-03 11:18:31
+업데이트 기록 보기
+파일 선택 또는 드래그 & 드롭
+.hex
+✕
+공장 초기화
+
+모든 설정·데이터를 공장 출고 상태로 되돌립니다.
+
+장비·레지스터·사용자 계정 정보가 모두 삭제됩니다.
+시스템 설정이 공장 기본값으로 초기화됩니다.
+로그, 로그인 이력, 트렌드 기록 파일이 전부 삭제됩니다.
+시간대(Asia/Seoul)와 NTP(켬)가 기본값으로 돌아가고, 관리자 비밀번호는 admin이 됩니다.
+이더넷 포트 주소도 기본값(필드 192.168.0.150, 서비스 192.168.1.150)으로 돌아갑니다.
+초기화가 끝나면 장치가 재부팅됩니다(약 1분). 모든 사용자의 접속이 끊깁니다.
+이 작업은 되돌릴 수 없습니다.
+
+⚠ 폴링이 실행 중입니다. 폴링을 정지한 후 공장 초기화를 수행할 수 있습니다.
+
+공장 초기화
+ⓘ 일부 설정은 저장 후 애플리케이션 재시작 또는 시스템 재부팅 후 적용됩니다. RS485·Modbus TCP Server 설정 변경은 현재 통신 상태에 영향을 줄 수 있습니다.
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 4%
+메모리 11%
+디스크 9%
+V01R000

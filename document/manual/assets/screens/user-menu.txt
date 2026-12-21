@@ -1,0 +1,190 @@
+S
+SWR100
+SMART WEB ROUTER
+대시보드
+장비 관리
+레지스터 관리
+실시간 모니터링
+사용자 관리
+로그
+트렌드 기록
+HMI 빌더
+시스템 설정
+Copyright © 2026 Samwontechnology Inc. All rights reserved
+☰
+◷ 2026-12-21 13:48:07
+admin
+▾
+LIVE
+정상
+4
+오류
+0
+대시보드
+
+SWR100 시스템 상태 요약
+
+통신 요약
+전체 장비 수
+4
+정상 통신
+100%4
+통신 오류
+0%0
+폴링 상태
+정상실행 중
+디스크
+사용
+357 MB
+전체
+6.7 GB
+5.2%
+시스템
+버전
+1
+리비전
+0
+빌드
+2026-12-16 13:55
+필드 포트
+상태
+사용 중
+IP
+192.168.0.150
+서비스 포트
+상태
+사용 중
+IP
+192.168.1.150
+Modbus TCP
+상태
+비활성
+포트
+502
+Slave ID
+1
+장비 통신 상태
+전체 보기 ›
+장비명	장비 코드	연결 방식	프로토콜	상태	수집 시간(ms)
+메인챔버 온습도조절기	TEMI2KMF	TCP/IP	Modbus TCP	정상	693
+센서 측정값 수집용 레코더	SDR100E	TCP/IP	PC-Link SUM	정상	108
+보조룸 온도제어기	SPORLAN	SERIAL	Modbus RTU	정상	408
+고온실 온도제어기	NOVA	SERIAL	PC-Link SUM	정상	1719
+실시간 주요 레지스터
+장비코드	레지스터 명	주소	값	단위	갱신 시간
+NOVA	설정치 1	00201	12 (0x000C)	°C	13:48:05
+SDR100E	대기실 압력	00004	96.8 (0x03C8)	kPa	13:48:05
+NOVA	가열측 출력량	00007	0.0 (0x0000)	%	13:48:05
+NOVA	설정치 3	00203	70 (0x0046)	°C	13:48:05
+SPORLAN	Superheat	00002	6548.6 (0xFFCE)	°F	13:48:03
+NOVA	설정치 2	00202	45 (0x002D)	°C	13:48:05
+TEMI2KMF	PID 번호	00008	0 (0x0000)	—	13:48:04
+TEMI2KMF	경보3 온도 경보값	00826	150.00 (0x3A98)	°C	13:48:04
+TEMI2KMF	경보3 습도 딜레이	00835	0 (0x0000)	s	13:48:04
+TEMI2KMF	현재 습구온도 SP	00003	24.76 (0x09AC)	°C	13:48:04
+TEMI2KMF	세그먼트 시간(시)	02226	0 (0x0000)	h	13:48:04
+TEMI2KMF	메인룸 운전상태	00009	1 (0x0001)	—	13:48:04
+TEMI2KMF	경보2 습도 히스테리시스	00822	0.5 (0x0005)	%	13:48:04
+SPORLAN	수동 밸브 위치	00014	0.2 (0x0002)	%	13:48:03
+TEMI2KMF	운전 출력 비트	00014	4096 (0x1000)	—	13:48:04
+TEMI2KMF	운전 표시 비트	00015	4096 (0x1000)	—	13:48:04
+TEMI2KMF	내부 통신 에러 비트	00063	1540 (0x0604)	—	13:48:04
+TEMI2KMF	경보4 온도 하한 편차	00840	0.00 (0x0000)	°C	13:48:04
+NOVA	수동 출력량	00106	0.0 (0x0000)	%	13:48:05
+TEMI2KMF	경보3 습도 하한 편차	00833	0.0 (0x0000)	%	13:48:04
+트렌드 기록
+REC
+2026-12-16 13:55 | 119:52:20 | 14 MB
+CH01
+CH02
+CH03
+CH04
+CH05
+CH06
+CH07
+CH08
+CH09
+CH10
+CH11
+CH12
+CH13
+CH14
+CH15
+CH16
+최근 로그
+전체 보기 ›
+INFO
+User logged in: admin from ::ffff:127.0.0.1
+13:47:06
+INFO
+User logged out: admin from ::ffff:127.0.0.1
+13:45:55
+INFO
+User logged in: admin from ::ffff:127.0.0.1
+13:45:50
+INFO
+User logged out: admin from ::ffff:127.0.0.1
+13:45:17
+INFO
+User logged in: admin from ::ffff:127.0.0.1
+13:44:33
+INFO
+User logged out: admin from ::ffff:127.0.0.1
+13:42:54
+INFO
+User logged in: admin from ::ffff:127.0.0.1
+13:41:24
+INFO
+User logged out: admin from ::ffff:127.0.0.1
+13:39:59
+경보
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+경고
+Network settings reset to the image defaults by reset switch; rebooting
+12-16 13:49:45
+경고
+Reset switch held 5 s: network reset
+12-16 13:49:45
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:51
+경고
+Login failed (bad credentials): admin from ::ffff:127.0.0.1
+12-16 11:12:49
+경고
+[경보] TP2KMF 통신 불능 (연속 3회): TCP connect failed: Connection refused
+12-09 14:05:48
+경고
+Login failed (bad credentials): user01 from ::ffff:127.0.0.1
+12-04 14:40:55
+경고
+[경보] ST570 통신 불능 (연속 3회): PCLink SUM: timeout waiting for reply
+12-04 10:12:33
+펼치기
+기록 중
+CPU 11%
+메모리 11%
+디스크 9%
+V01R000
+비밀번호 변경
+로그아웃

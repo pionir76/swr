@@ -1,0 +1,86 @@
+ⓘ
+시스템 정보
+
+현재 시스템 버전과 기본 설정 정보
+
+시스템 버전
+Ver.01
+리비전
+Rev.000
+특주 코드
+Zcode.00
+빌드
+aafdd8d (2026-12-16 13:55)
+NTP 서버
+적용
+동기화 상태
+● 동기화됨
+|
+최대 오차
+693.0 ms
+NTP 자동 동기화
+시간대
+Asia/Seoul (UTC+9)
+Asia/Tokyo (UTC+9)
+Asia/Shanghai (UTC+8)
+Asia/Singapore (UTC+8)
+Asia/Bangkok (UTC+7)
+Asia/Kolkata (UTC+5:30)
+Asia/Dubai (UTC+4)
+Europe/London (UTC+0/+1)
+Europe/Berlin (UTC+1/+2)
+America/New_York (UTC-5/-4)
+America/Chicago (UTC-6/-5)
+America/Los_Angeles (UTC-8/-7)
+UTC
+수동 날짜/시간 (NTP를 꺼야 입력할 수 있습니다)
+적용
+
+기록 중에는 시간대·시간을 변경할 수 없습니다. 먼저 기록을 정지하세요.
+
+시스템 리소스
+CPU
+6%
+5.5 %
+온도
+52.6 °C
+부하 1m
+0.09
+부하 5m
+0.11
+MEMORY
+11%
+11.4 %
+사용
+55 MB
+전체
+484 MB
+스왑
+미사용
+DISK /
+9%
+9.2 %
+사용
+661 MB
+전체
+7.0 GB
+여유
+6.4 GB
+가동 시간
+4일 23시간
+갱신 시각
+13:48
+이더넷 포트
+·
+필드 포트
+누적 수신량
+960.8 MB
+누적 송신량
+601.9 MB
+이더넷 포트
+·
+서비스 포트
+누적 수신량
+15.2 MB
+누적 송신량
+1.3 MB
