@@ -23,6 +23,7 @@ export const SCREENS = [
   { name: "realtime-write", route: "#realtime", steps: [{ sel: ".mode-badge.readwrite:not(.nowrite)" }], clip: "#writeModal .modal-card" },
   { name: "devices", route: "#devices", steps: [{ click: "TEMI2KMF" }] },
   { name: "devices-add", route: "#devices", steps: [show("addDeviceModal")], clip: "#addDeviceModal .modal-card" },
+  // registers, trends, trends-file, hmi는 1920×1080으로 찍는다(상세 정보가 오른쪽에, 그래프가 넓게): ONLY=registers,trends,trends-file,hmi W=1920 H=1080 SCALE=1 node capture.mjs
   { name: "registers", route: "#registers" },
   { name: "registers-add", route: "#registers", steps: [show("addRegisterModal")], clip: "#addRegisterModal .modal-card" },
   { name: "trends", route: "#trends" },

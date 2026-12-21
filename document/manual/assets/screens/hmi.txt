@@ -12,7 +12,7 @@ HMI 빌더
 시스템 설정
 Copyright © 2026 Samwontechnology Inc. All rights reserved
 ☰
-◷ 2026-12-21 13:47:49
+◷ 2026-12-21 16:03:40
 admin
 ▾
 LIVE
@@ -24,7 +24,7 @@ HMI 빌더
 
 장비 값을 그래픽 화면으로 표시·조작합니다.
 
-갱신 오후 1:47:49
+갱신 오후 4:03:40
 전체 화면
 ✎ 디자인
 CLIMA-LINK
@@ -38,7 +38,7 @@ CLIMA-LINK
 프로그램 정지
 TEMP PV
 888.88
-!24.71°C
+!24.73°C
 HUMI PV
 888.8
 100.0%
@@ -46,7 +46,7 @@ HUMI PV
 PT NO.
 1
 TSP
-24.71°C
+24.73°C
 운전 설정
 경보
 온도 경보 1
@@ -60,7 +60,7 @@ TEMP AL1 DLY
 운전 상태
 정지
 현재값 (PV)
-27°C
+28°C
 설정값 (SP)
 45°C
 운전 SP
@@ -126,7 +126,7 @@ Login failed (bad credentials): user01 from ::ffff:127.0.0.1
 12-04 10:12:33
 펼치기
 기록 중
-CPU 9%
+CPU 8%
 메모리 11%
 디스크 9%
 V01R000

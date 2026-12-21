@@ -128,9 +128,11 @@ figure.h120 img { max-height: 120mm; } figure.h150 img { max-height: 150mm; } fi
 /* 번호를 붙인 화면 */
 .annot { position: relative; display: inline-block; line-height: 0; }
 .annot img { max-width: 100%; border: 0.25mm solid #c5ceda; border-radius: 1.6mm; }
-.annot .pin { position: absolute; transform: translate(-50%, -50%); width: 7mm; height: 7mm; border-radius: 50%;
-  background: #ff5a36; color: #fff; font-weight: 800; font-size: 10.5pt; line-height: 7mm; text-align: center;
-  border: 0.6mm solid #fff; box-shadow: 0 0.5mm 1.5mm rgba(0,0,0,.5); }
+.annot .pin, .num { width: 5.4mm; height: 5.4mm; border-radius: 50%; background: var(--accent); color: #fff;
+  font-weight: 700; font-size: 8.4pt; line-height: 5.4mm; text-align: center; font-variant-numeric: tabular-nums; }
+.annot .pin { position: absolute; transform: translate(-50%, -50%); box-sizing: content-box; border: 0.5mm solid #fff;
+  box-shadow: 0 0.3mm 1.4mm rgba(14, 34, 56, .38); }
+.num { display: inline-block; vertical-align: -1.1mm; }
 .annot .zone { position: absolute; border: 0.6mm dashed #ff5a36; border-radius: 1.5mm; }
 
 /* ── 강조 상자 ──────────────────────────────────────── */
@@ -179,3 +181,15 @@ table.symbols svg { display: block; margin: 0 auto; }
 .part-img.tall { height: 96mm; }
 .part-img img { max-width: 92%; max-height: 92%; }
 .part-note { font-size: 8.6pt; color: var(--muted); margin-top: 1.2mm; min-height: 4mm; }
+
+/* 짧은 칸은 줄을 바꾸지 않는다 (build.mjs의 fitTables가 붙인다) */
+td.nw, th.nw { white-space: nowrap; }
+
+/* 제목과 바로 아래 그림은 같은 쪽에 둔다 (build.mjs가 묶는다) */
+.keep { break-inside: avoid; }
+.table-wrap.small { break-inside: avoid; }
+
+/* 클릭 아이콘(마우스 왼쪽 버튼), 그래프 도구 버튼 아이콘 */
+.ico-click { height: 3.5mm; width: auto; vertical-align: -0.55mm; margin-left: 0.7mm; fill: none; stroke: #17202b; stroke-width: 1.3; }
+.tb-ico { height: 5.2mm; width: 5.2mm; vertical-align: middle; fill: none; stroke: #000; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tb-ico.wide { width: 9.6mm; stroke-width: 1.6; }

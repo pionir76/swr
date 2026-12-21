@@ -12,7 +12,7 @@ HMI 빌더
 시스템 설정
 Copyright © 2026 Samwontechnology Inc. All rights reserved
 ☰
-◷ 2026-12-21 13:47:30
+◷ 2026-12-21 15:11:44
 admin
 ▾
 LIVE

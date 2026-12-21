@@ -3,6 +3,7 @@
 //       node build.mjs 08         한 장만 (파일 이름이 08로 시작) → out/chapters/08-....pdf
 //       node build.mjs 08 12      여러 장을 한 파일로
 //       node build.mjs --html     HTML만
+//       node build.mjs --tables   폭을 넘는 표, 짧은데 두 줄이 된 칸을 출력
 //       node build.mjs --shots 1,5  검토용으로 해당 쪽을 out/preview/pNNN.png로 저장
 // 쪽 나눔, 머리말·꼬리말, 목차 쪽 번호는 paged.js(assets/vendor)가 브라우저 안에서 처리한다.
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -23,9 +24,41 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 const CALLOUTS = { "참고": "note", "알아 두기": "tip", "주의": "caution", "경고": "warning", "자료 필요": "todo" };
 
+// "1~4워드(16~64비트)" 같은 범위 표기가 취소선이 되지 않게 ~ 취소선 문법을 끈다
+marked.use({ tokenizer: { del() { return undefined; } } });
+
 let headingSeq = 0;
 const toc = [];
 const warnings = [];
+
+// 표의 칸 너비: 내용이 짧은 열은 줄을 바꾸지 않게 하고(nw), 남는 폭을 긴 열에 준다.
+// 본문 폭 174mm, 9.1pt 한글 한 글자 약 3.2mm로 어림한다. 긴 열에는 열마다 40mm 이상을 남긴다.
+function fitTables(html) {
+  const W = 174, CH = 3.4, PAD = 5.6, MAXCOL = 64, REST = 40;
+  const len = (cell) => Math.max(...cell.split(/<br\s*\/?>/).map((line) => {
+    const t = line.replace(/<[^>]+>/g, "").replace(/&[a-z#0-9]+;/g, "x").trim();
+    let n = /<code>/.test(line) ? 1 : 0;
+    for (const c of t) n += c.charCodeAt(0) > 0x2e80 ? 1 : c === " " ? 0.3 : 0.6;
+    return n;
+  }));
+  return html.replace(/<table>[\s\S]*?<\/table>/g, (tbl) => {
+    const rows = [...tbl.matchAll(/<tr>([\s\S]*?)<\/tr>/g)]
+      .map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => c[1]));
+    const n = rows[0].length;
+    const w = Array.from({ length: n }, (_, i) => Math.max(...rows.map((r) => len(r[i] ?? ""))) * CH + PAD);
+    const nw = new Set();
+    let used = 0;
+    for (const i of [...w.keys()].sort((x, y) => w[x] - w[y])) {
+      if (w[i] > MAXCOL || used + w[i] + (n - nw.size - 1) * REST > W) break;
+      used += w[i]; nw.add(i);
+    }
+    if (!nw.size) return tbl;
+    return tbl.replace(/<tr>([\s\S]*?)<\/tr>/g, (_, inner) => {
+      let i = 0;
+      return "<tr>" + inner.replace(/<(t[hd])([^>]*)>/g, (m, t, attr) => nw.has(i++) ? `<${t}${attr} class="nw">` : m) + "</tr>";
+    });
+  });
+}
 
 function convert(md, file) {
   let html = marked.parse(md, { gfm: true });
@@ -46,8 +79,11 @@ function convert(md, file) {
   });
   html = html.replace(/<p>\s*<\/p>/g, "");
 
+  html = fitTables(html);
   // 표를 감싸 가로 폭과 쪽 나눔을 다룬다
-  html = html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, "</table></div>");
+  // 행이 9줄 이하인 표는 쪽 사이에서 나누지 않는다(small)
+  html = html.replace(/<table>[\s\S]*?<\/table>/g, (t) =>
+    `<div class="table-wrap${(t.match(/<tr>/g) || []).length <= 12 ? " small" : ""}">${t}</div>`);
 
   // 제목: 번호와 id, 목차
   let chapterKey = "";
@@ -70,9 +106,20 @@ function convert(md, file) {
     return `<h${lv} id="${id}">${inner}</h${lv}>`;
   });
 
+  // 제목과 그 아래 첫 그림(또는 작은 표)을 한 묶음으로: 제목(과 짧은 문단·절차)만 쪽 끝에 남고 그림이 다음 쪽으로 넘어가지 않게 한다
+  {
+    const H = String.raw`<h[23] id="[^"]*">(?:(?!<\/h[23]>)[\s\S])*<\/h[23]>`;
+    const BL = String.raw`(?:\s*(?:<p>(?:(?!<\/p>)[\s\S])*<\/p>|<ol>(?:(?!<\/ol>)[\s\S])*<\/ol>|<ul>(?:(?!<\/ul>)[\s\S])*<\/ul>)){0,3}`;
+    const FIG = String.raw`(?:<figure(?:(?!<\/figure>)[\s\S])*<\/figure>|<div class="table-wrap small">(?:(?!<\/table>)[\s\S])*<\/table><\/div>)`;
+    html = html.replace(new RegExp(`${H}${BL}(?:\\s*${H}${BL})?\\s*${FIG}`, "g"), (m) => `<div class="keep">${m}</div>`);
+  }
+
   // 그림 번호 (장마다 다시 셈). 제목 처리 뒤라 chapterKey는 파일의 장 번호.
   html = html.replace(/<figcaption>([\s\S]*?)<\/figcaption>/g, (_, cap) =>
     `<figcaption><b>그림 ${chapterKey ? chapterKey + "-" : ""}${++figNo}</b> ${cap}</figcaption>`);
+
+  // "클릭합니다" 뒤에 마우스 왼쪽 버튼 아이콘을 붙인다
+  html = html.replace(/클릭합니다/g, `클릭합니다<svg class="ico-click" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1.2A5.8 5.8 0 0 0 2.2 7v2.2H8z" fill="#17202b" stroke="none"/><rect x="2.2" y="1.2" width="11.6" height="19.6" rx="5.8"/><path d="M2.2 9.2h11.6M8 1.2v8"/></svg>`);
 
   return `<section class="doc-section" data-src="${file}">\n${html}\n</section>`;
 }
@@ -192,6 +239,30 @@ try {
       `[...document.querySelectorAll(".pagedjs_page")].map((p, i) => [...p.querySelectorAll("figure img")]
         .map((m) => (i + 1) + " " + m.getAttribute("src").split("/").pop())).flat().join(", ")` });
     console.log(f.result.value);
+  }
+  // --tables : 폭을 넘는 표와, 짧은데도 두 줄이 된 칸을 출력 (검토용)
+  if (process.argv.includes("--tables")) {
+    const f = await send("Runtime.evaluate", { returnByValue: true, expression:
+      `(() => { const out = [];
+        document.querySelectorAll(".pagedjs_page").forEach((p, i) => {
+          p.querySelectorAll(".table-wrap table").forEach((t) => {
+            if (t.scrollWidth > t.parentElement.clientWidth + 2 || t.getBoundingClientRect().right > p.querySelector(".pagedjs_page_content").getBoundingClientRect().right + 2)
+              out.push((i + 1) + "쪽 표가 폭을 넘음: " + t.rows[0].innerText.replace(/\\s+/g, " "));
+            t.querySelectorAll("td, th").forEach((c) => {
+              const lh = parseFloat(getComputedStyle(c).lineHeight), pad = parseFloat(getComputedStyle(c).paddingTop) * 2;
+              const lines = Math.round((c.clientHeight - pad) / lh), txt = c.innerText.trim();
+              if (lines >= 2 && !txt.includes("\\n") && txt.length <= 22 && c.clientHeight < c.scrollHeight + 1 && c.firstChild && (() => { const r = document.createRange(); r.selectNodeContents(c); return r.getClientRects().length > 1 && r.getBoundingClientRect().height > lh * 1.5; })())
+                out.push((i + 1) + "쪽 두 줄: " + txt);
+            });
+          });
+        });
+        document.querySelectorAll(".pagedjs_page").forEach((p, i) => {
+          let el = p.querySelector(".pagedjs_page_content");
+          while (el && el.lastElementChild && !/^H[234]$/.test(el.tagName)) el = el.lastElementChild;
+          if (el && /^H[234]$/.test(el.tagName)) out.push((i + 1) + "쪽 끝에 제목만 남음: " + el.innerText);
+        });
+        return out.join("\\n"); })()` });
+    console.log(f.result.value || "표 점검: 문제 없음");
   }
   // --shots 1,5,12 : 검토용으로 해당 쪽을 out/preview/pNNN.png로 저장
   const si = process.argv.indexOf("--shots");
