@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 700" width="270" height="700" fill="none" stroke="#1a1a1a" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" font-family="'Bahnschrift SemiCondensed', 'Arial Narrow', 'Segoe UI', Arial, sans-serif" text-rendering="geometricPrecision">
+  <!-- SWR100 전면도 (선화). 램프·포트 이름은 양산품 표기가 확정되면 아래 글자만 바꾼다. -->
+
+  <!-- 옆면 걸쇠 (위, 아래) -->
+  <path d="M44.5 42.5 L29.5 47.5 V61.5 L44.5 66.5" stroke-width="1.1"/>
+  <path d="M44.5 604 L29.5 609 V622.5 L44.5 627.5" stroke-width="1.1"/>
+
+  <!-- 본체 -->
+  <rect x="44.5" y="13" width="180" height="643" rx="3" stroke-width="1.5"/>
+  <g stroke-width="0.8">
+    <!-- 위·아래 가장자리 -->
+    <path d="M59 17.6 H210 M59 19.8 H210 M59 651.4 H210 M59 649.2 H210"/>
+    <circle cx="48.3" cy="17.6" r="2"/><circle cx="220.7" cy="17.6" r="2"/>
+    <circle cx="48.3" cy="651.4" r="2"/><circle cx="220.7" cy="651.4" r="2"/>
+    <!-- 옆 가장자리 -->
+    <path d="M48 51 V619 M51 51 V619 M218 51 V619 M221 51 V619"/>
+  </g>
+  <rect x="110" y="13.4" width="50" height="2.6" rx="1" fill="#1a1a1a" stroke="none"/>
+  <rect x="102" y="653.4" width="64" height="2.6" rx="1" fill="#1a1a1a" stroke="none"/>
+
+  <!-- 상단 스티커: 나사 둘레를 U자로 비운 모양 -->
+  <path d="M60.5 23 H107.5 Q112 23 112 27.5 V41 A22 22 0 0 0 156 41 V27.5 Q156 23 160.5 23 H208.5 Q214.5 23 214.5 29 V143 Q214.5 149 208.5 149 H60.5 Q54.5 149 54.5 143 V29 Q54.5 23 60.5 23 Z" stroke-width="1.3"/>
+  <!-- 나사 -->
+  <circle cx="134" cy="41" r="18" stroke-width="1.3"/>
+  <circle cx="134" cy="41" r="15.8" stroke-width="0.8"/>
+  <path d="M130 29.5 h8 v7.5 h7.5 v8 h-7.5 v7.5 h-8 v-7.5 h-7.5 v-8 h7.5 z" stroke-width="1"/>
+  <!-- 램프 -->
+  <g stroke-width="1.1">
+    <circle cx="100.5" cy="80.5" r="4.5"/><circle cx="133" cy="80.5" r="4.5"/>
+    <circle cx="100.5" cy="114.5" r="4.5"/><circle cx="133" cy="114.5" r="4.5"/>
+  </g>
+  <g fill="#1a1a1a" stroke="none" font-size="11.8" font-weight="600" text-anchor="middle" letter-spacing="0.2">
+    <text x="100.5" y="73.5">COM</text><text x="133" y="73.5">NG</text>
+    <text x="100.5" y="107.5">PWR</text><text x="133" y="107.5">OK</text>
+  </g>
+  <!-- 제품명: 굵은 선 위에 흰 선을 겹쳐 윤곽선 글자로 그린다 -->
+  <g id="logo" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#1a1a1a" stroke-width="3.3"><path transform="translate(81 128)" d="M13 0 H3 Q0 0 0 3 Q0 6 3 6 H10 Q13 6 13 9 Q13 12 10 12 H0"/><path transform="translate(98.5 128)" d="M0 0 L3.4 12 L7.5 2.5 L11.6 12 L15 0"/><path transform="translate(118 128)" d="M0 12 V0 H10 Q13 0 13 3.5 Q13 7 10 7 H0 M7.5 7 L13 12"/><path transform="translate(135 128)" d="M1.5 2.8 L6.5 0 V12"/><path transform="translate(146.5 128)" d="M3 0 H10 Q13 0 13 3 V9 Q13 12 10 12 H3 Q0 12 0 9 V3 Q0 0 3 0 Z"/><path transform="translate(164 128)" d="M3 0 H10 Q13 0 13 3 V9 Q13 12 10 12 H3 Q0 12 0 9 V3 Q0 0 3 0 Z"/></g>
+    <g stroke="#fff" stroke-width="1.7"><path transform="translate(81 128)" d="M13 0 H3 Q0 0 0 3 Q0 6 3 6 H10 Q13 6 13 9 Q13 12 10 12 H0"/><path transform="translate(98.5 128)" d="M0 0 L3.4 12 L7.5 2.5 L11.6 12 L15 0"/><path transform="translate(118 128)" d="M0 12 V0 H10 Q13 0 13 3.5 Q13 7 10 7 H0 M7.5 7 L13 12"/><path transform="translate(135 128)" d="M1.5 2.8 L6.5 0 V12"/><path transform="translate(146.5 128)" d="M3 0 H10 Q13 0 13 3 V9 Q13 12 10 12 H3 Q0 12 0 9 V3 Q0 0 3 0 Z"/><path transform="translate(164 128)" d="M3 0 H10 Q13 0 13 3 V9 Q13 12 10 12 H3 Q0 12 0 9 V3 Q0 0 3 0 Z"/></g>
+  </g>
+
+  <!-- 이더넷 포트 2개: 접점이 왼쪽, 걸쇠 홈이 오른쪽 -->
+  <rect x="83" y="164.5" width="93" height="207.5" stroke-width="1.4"/>
+  <rect x="89" y="170" width="82.5" height="197" stroke-width="0.9"/>
+  <g stroke-width="0.8">
+    <!-- 실드 케이스의 접점 표시 -->
+    <path d="M97 164.5 V170 M120 164.5 V170 M133 164.5 V170 M148.5 164.5 V170 M161 164.5 V170 M131.5 367 V372"/>
+    <path d="M83 185 H89 M83 197 H89 M83 209 H89 M83 221 H89 M83 233 H89 M83 245 H89 M83 257 H89 M83 281 H89 M83 293 H89 M83 305 H89 M83 317 H89 M83 329 H89 M83 341 H89 M83 353 H89"/>
+    <path d="M171.5 186 H176 M171.5 194 H176 M171.5 202 H176 M171.5 210 H176 M171.5 218 H176 M171.5 226 H176 M171.5 234 H176 M171.5 242 H176 M171.5 250 H176 M171.5 258 H176 M171.5 266 H176"/>
+  </g>
+  <g id="rj45">
+    <path d="M104 184.5 H147 V202 H157.5 V209.5 H169 V237 H157.5 V244.5 H147 V262 H104 Z" stroke-width="1.2"/>
+    <g stroke-width="0.8">
+      <path d="M104 199.4 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 205.9 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 212.4 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 218.9 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 225.4 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 231.9 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 238.4 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+      <path d="M104 244.9 H124 a1.4 1.4 0 0 1 0 2.8 H104"/>
+    </g>
+    <rect x="154.2" y="181.2" width="10.8" height="15.5" rx="2" stroke-width="0.9"/>
+    <rect x="154.2" y="250.5" width="10.8" height="15.5" rx="2" stroke-width="0.9"/>
+  </g>
+  <use href="#rj45" y="90.5"/>
+  <g fill="#1a1a1a" stroke="none" font-size="14" font-weight="600" letter-spacing="0.2">
+    <text x="182.5" y="228">LAN1</text><text x="182.5" y="319">LAN2</text>
+  </g>
+
+  <!-- 리셋 스위치 -->
+  <circle cx="110" cy="425.5" r="3.4" stroke-width="1"/>
+  <text x="124.5" y="430.5" fill="#1a1a1a" stroke="none" font-size="14" font-weight="600" letter-spacing="0.2">RESET</text>
+
+  <!-- 전원 단자대 -->
+  <g stroke-width="1.1">
+    <rect x="51" y="482.5" width="80" height="9.5"/>
+    <rect x="51" y="532" width="80" height="7.5"/>
+    <rect x="51" y="579" width="80" height="7"/>
+    <rect x="51" y="626" width="80" height="10"/>
+  </g>
+  <g stroke-width="0.8">
+    <path d="M55 482.5 V492 M67.5 482.5 V492 M114.5 482.5 V492 M127 482.5 V492"/>
+    <path d="M55 532 V539.5 M67.5 532 V539.5 M114.5 532 V539.5 M127 532 V539.5"/>
+    <path d="M55 579 V586 M67.5 579 V586 M114.5 579 V586 M127 579 V586"/>
+    <path d="M55 626 V636 M67.5 626 V636 M114.5 626 V636 M127 626 V636"/>
+  </g>
+  <g id="cell">
+    <g stroke-width="0.8">
+      <path d="M59 492 V532 M62 492 V532 M67.5 492 V532 M110.5 492 V532 M115.5 492 V532 M121 492 V532"/>
+    </g>
+    <circle cx="89" cy="512" r="18" stroke-width="1.2" fill="#fff"/>
+    <path d="M85.2 501.5 h7.6 v7.2 h11 v6.6 h-11 v7.2 h-7.6 v-7.2 h-11 v-6.6 h11 z" stroke-width="0.9"/>
+  </g>
+  <use href="#cell" y="47.2"/>
+  <use href="#cell" y="94"/>
+  <g fill="#1a1a1a" stroke="none" font-size="15" font-weight="600" text-anchor="middle">
+    <text x="137" y="517.5">+</text><text x="137" y="564">−</text><text x="137" y="611">G</text>
+    <text x="179" y="541" font-size="14" letter-spacing="0.2">24V DC</text>
+  </g>
+  <g stroke-width="1">
+    <path d="M179 549.5 L191 571 H167 Z"/>
+    <path d="M179 553.6 L187.6 569 H170.4 Z" stroke-width="0.7"/>
+    <path d="M179 557.5 V564" stroke-width="1.3"/><circle cx="179" cy="566.6" r="0.55" fill="#1a1a1a" stroke-width="0.7"/>
+  </g>
+
+  <!-- 아래쪽 DIN 레일 래치 -->
+  <path d="M80.5 656 V672.5 L102.5 687.5 H165.5 L187.5 672.5 V656" stroke-width="1.3"/>
+  <rect x="109" y="668" width="51" height="9.5" rx="1" stroke-width="1"/>
+</svg>

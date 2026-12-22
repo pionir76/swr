@@ -265,9 +265,9 @@
 </ul>
 </blockquote>
 <h1 id="h11" class="front"><span class="ch-title">설명서 안내</span></h1><div class="running-title">설명서 안내</div>
-<div class="keep"><h2 id="h12">대상과 범위</h2>
+<h2 id="h12">대상과 범위</h2>
 <p>이 설명서는 SWR100을 설치하고 운영하는 사람을 위한 것입니다. 제품 설치, 웹 화면 사용법, 상위 시스템 연동, 유지보수, 문제 해결을 다룹니다.</p>
-<h2 id="h13">표기 규칙</h2>
+<div class="keep"><h2 id="h13">표기 규칙</h2>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -1120,12 +1120,12 @@
 <td>정상으로 통신하는 장비 수와 통신 경보가 난 장비 수입니다.</td>
 </tr>
 </tbody></table></div></div>
-<div class="keep"><h3 id="h43">경보·상태 바 (아래쪽)</h3>
+<h3 id="h43">경보·상태 바 (아래쪽)</h3>
 <ul>
 <li>왼쪽에는 최근의 경고(WARN)와 오류(ERROR) 로그가 흐릅니다. <strong>[펼치기]</strong> 를 클릭하면 목록으로 볼 수 있습니다.</li>
 <li>오른쪽에는 트렌드 기록 상태(기록 중), CPU·메모리·디스크 사용률, 펌웨어 버전이 표시됩니다.</li>
 </ul>
-<h2 id="h44">5.2 메뉴</h2>
+<div class="keep"><h2 id="h44">5.2 메뉴</h2>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -1333,8 +1333,8 @@
 <td>장비의 레지스터 전체를 한 번 읽는 주기입니다(6.3절).</td>
 </tr>
 <tr>
-<td class="nw">바이트 순서</td>
-<td>값의 바이트·워드 순서입니다(7.1절). 장비의 기본값을 정하며, 레지스터마다 따로 변경할 수 있습니다.</td>
+<td class="nw">워드 순서</td>
+<td>2워드 이상인 값의 워드 순서입니다(<strong>ABCD</strong> 또는 <strong>CDAB</strong>, 7.1절). 장비의 기본값을 정하며, 레지스터마다 따로 변경할 수 있습니다.</td>
 </tr>
 <tr>
 <td class="nw">재시도 횟수</td>
@@ -1478,38 +1478,39 @@
 </tr>
 </tbody></table></div></div>
 <p>PC-Link 장비는 워드 레지스터(D 레지스터)만 지원합니다. Holding Register로 등록하십시오.</p>
-<div class="keep"><h3 id="h57">길이와 바이트 순서</h3>
+<div class="keep"><h3 id="h57">길이와 워드 순서</h3>
 <p>값 하나가 16비트를 넘으면 레지스터 여러 개(워드)를 이어서 씁니다. 길이는 1~4워드(16~64비트)로 정합니다.</p>
-<p>장비마다 값의 바이트와 워드를 놓는 순서가 다릅니다. <strong>바이트 오더</strong>에서 장비에 맞는 순서를 선택합니다. 이 설정은 길이가 1워드(16비트)인 레지스터에도 적용됩니다.</p>
+<p>길이가 2워드 이상이면 장비마다 워드를 놓는 순서가 다릅니다. <strong>워드 순서</strong>에서 장비에 맞는 순서를 선택합니다.</p>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
 <th class="nw">설정</th>
-<th class="nw">순서</th>
-<th class="nw">1워드 값 0x1234</th>
-<th>2워드 값 0x12345678</th>
+<th class="nw">워드 순서</th>
+<th class="nw">2워드 값 0x12345678</th>
 </tr>
 </thead>
 <tbody><tr>
-<td class="nw">Big Endian</td>
-<td class="nw">상위가 앞</td>
-<td class="nw"><code>12</code> <code>34</code></td>
-<td>100번 = <code>0x1234</code>, 101번 = <code>0x5678</code></td>
+<td class="nw"><strong>ABCD</strong></td>
+<td class="nw">상위 워드가 앞 (Big Endian)</td>
+<td class="nw">100번 = <code>0x1234</code>, 101번 = <code>0x5678</code></td>
 </tr>
 <tr>
-<td class="nw">Little Endian</td>
-<td class="nw">하위가 앞</td>
-<td class="nw"><code>34</code> <code>12</code> (상위·하위 바이트 교환)</td>
-<td>100번 = <code>0x5678</code>, 101번 = <code>0x1234</code></td>
+<td class="nw"><strong>CDAB</strong></td>
+<td class="nw">하위 워드가 앞 (Little Endian)</td>
+<td class="nw">100번 = <code>0x5678</code>, 101번 = <code>0x1234</code></td>
 </tr>
 <tr>
-<td class="nw">장비 설정 따름</td>
+<td class="nw"><strong>장비 설정</strong></td>
 <td class="nw">장비 관리에서 정한 순서</td>
 <td class="nw"></td>
-<td></td>
 </tr>
 </tbody></table></div></div>
-<blockquote class="callout note"><div class="callout-title">참고</div><p>16비트 값이 전혀 다른 수로 보이면(예: 258이 513으로 표시) 상위·하위 바이트가 변경된 것입니다. 바이트 오더를 반대로 변경하십시오.</p>
+<ul>
+<li>이 설정은 <strong>워드의 순서만</strong> 바꿉니다. 워드 안의 상위·하위 바이트는 바꾸지 않습니다(Modbus 표준대로 상위 바이트가 앞).</li>
+<li>길이가 1워드(16비트)인 레지스터에는 영향이 없습니다.</li>
+<li>3·4워드 값도 같은 규칙입니다. <strong>CDAB</strong>이면 가장 하위 워드가 맨 앞입니다.</li>
+</ul>
+<blockquote class="callout note"><div class="callout-title">참고</div><p>2워드 이상인 값이 매우 크거나 엉뚱한 수로 보이면 워드 순서가 반대일 수 있습니다. <strong>워드 순서</strong>를 반대로 변경하십시오. 1워드 값이 이상하면 워드 순서가 아니라 주소, 스케일, 부호를 확인하십시오(16.5절).</p>
 </blockquote>
 <div class="keep"><h2 id="h58">7.2 레지스터 추가</h2>
 <ol>
@@ -1556,8 +1557,8 @@
 <td>읽은 값에 곱할 배율입니다(7.4절).</td>
 </tr>
 <tr>
-<td class="nw">바이트 오더</td>
-<td>값의 바이트·워드 순서입니다(7.1절).</td>
+<td class="nw">워드 순서</td>
+<td>2워드 이상인 값의 워드 순서입니다(<strong>장비 설정</strong>, <strong>ABCD</strong>, <strong>CDAB</strong>, 7.1절).</td>
 </tr>
 <tr>
 <td class="nw">읽기/쓰기 속성</td>
@@ -2117,13 +2118,13 @@
 <section class="doc-section" data-src="10-hmi.md">
 <h1 id="h80" class="chapter"><span class="ch-label">CHAPTER</span><span class="ch-no">10</span><span class="ch-title">HMI</span></h1><div class="running-title">10. HMI</div>
 <p>이 장은 HMI 기능의 개요를 설명합니다.</p>
-<div class="keep"><h2 id="h81">10.1 HMI 빌더 개요</h2>
+<h2 id="h81">10.1 HMI 빌더 개요</h2>
 <p>HMI 빌더는 수집한 값을 <strong>그래픽 화면</strong>으로 꾸며서 보고 조작하는 기능입니다. 숫자 표시, 램프, 버튼, 입력 칸 같은 위젯을 화면에 놓고 레지스터와 연결해, 현장에 맞는 운전 화면을 직접 만들 수 있습니다.</p>
 <ul>
 <li>만든 화면은 제품 안에 저장되고, 웹 브라우저로 접속한 모든 사용자가 같은 화면을 조회합니다.</li>
 <li>화면 보기는 모든 사용자가, 화면 편집과 화면에서 값 쓰기는 매니저 이상이 할 수 있습니다.</li>
 </ul>
-<h2 id="h82">10.2 운전 화면</h2>
+<div class="keep"><h2 id="h82">10.2 운전 화면</h2>
 <p><strong>HMI 빌더</strong> 메뉴를 클릭하면 만들어 둔 운전 화면이 표시됩니다.</p>
 <figure class="fig"><img src="../assets/screens/hmi.jpg" alt="HMI 운전 화면 예"><figcaption><b>그림 10-1</b> HMI 운전 화면 예</figcaption></figure></div>
 <div class="table-wrap small"><table>
@@ -2468,7 +2469,7 @@
 <td align="center" class="nw">불가</td>
 </tr>
 </tbody></table></div></div>
-<div class="keep"><h3 id="h98">계정 잠금 해제</h3>
+<h3 id="h98">계정 잠금 해제</h3>
 <p>잠긴 계정은 <strong>자동으로 해제되지 않습니다.</strong> 관리자가 해제합니다.</p>
 <ol>
 <li><strong>사용자 목록</strong>에서 잠긴 사용자를 클릭합니다<svg class="ico-click" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1.2A5.8 5.8 0 0 0 2.2 7v2.2H8z" fill="#17202b" stroke="none"/><rect x="2.2" y="1.2" width="11.6" height="19.6" rx="5.8"/><path d="M2.2 9.2h11.6M8 1.2v8"/></svg>.</li>
@@ -2477,7 +2478,7 @@
 <ul>
 <li>로그인 중인 사용자의 계정을 비활성으로 변경하거나 삭제하면 그 사용자의 접속이 바로 끊깁니다.</li>
 </ul>
-<h2 id="h99">12.4 비밀번호 변경</h2>
+<div class="keep"><h2 id="h99">12.4 비밀번호 변경</h2>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -2814,11 +2815,11 @@
 <li>Modbus ASCII는 보통 데이터 7비트를, Modbus RTU는 8비트를 씁니다. 장비의 통신 설명서를 확인하십시오.</li>
 </ul>
 </blockquote>
-<div class="keep"><h3 id="h117">설정 초기화</h3>
+<h3 id="h117">설정 초기화</h3>
 <p>네트워크 탭 아래의 <strong>[↻ 초기화]</strong> 는 <strong>설정 초기화</strong>입니다. RS-485 설정, NTP 서버, Modbus TCP 서버 설정, 트렌드 설정을 출고 기본값으로 복원합니다. 장비·레지스터·사용자·HMI와 포트 주소는 변경되지 않습니다. 다른 초기화와의 차이는 15.3절을 참조하십시오.</p>
-<h2 id="h118">14.3 시스템 정보와 시각</h2>
+<div class="keep"><h2 id="h118">14.3 시스템 정보와 시각</h2>
 <p><strong>시스템 설정 &gt; 시스템 유지보수</strong>의 <strong>시스템 정보</strong> 카드에서 확인합니다.</p>
-<figure class="fig w50 h190"><img src="../assets/screens/mnt-system.png" alt="시스템 정보"><figcaption><b>그림 14-4</b> 시스템 정보</figcaption></figure></div>
+<figure class="fig w50 h150"><img src="../assets/screens/mnt-system.png" alt="시스템 정보"><figcaption><b>그림 14-4</b> 시스템 정보</figcaption></figure></div>
 <div class="keep"><h3 id="h119">시스템 정보</h3>
 <div class="table-wrap small"><table>
 <thead>
@@ -2867,7 +2868,6 @@
 </tbody></table></div></div>
 <ul>
 <li>트렌드 기록 중에는 시간대와 시각을 변경할 수 없습니다.</li>
-<li>NTP 서버를 이름(예: <code>pool.ntp.org</code>)으로 쓰려면 포트에 DNS와 게이트웨이가 설정돼 있어야 합니다. 망 안의 NTP 서버를 IP 주소로 넣으면 DNS가 필요 없습니다.</li>
 <li>내장 시계는 배터리로 유지됩니다.</li>
 </ul>
 <div class="keep"><h3 id="h121">시스템 리소스</h3>
@@ -2875,34 +2875,28 @@
 <thead>
 <tr>
 <th class="nw">항목</th>
-<th class="nw">내용</th>
-<th>점검 사항</th>
+<th>내용</th>
 </tr>
 </thead>
 <tbody><tr>
 <td class="nw">CPU</td>
-<td class="nw">사용률, 온도, 부하</td>
-<td>사용률이 계속 높으면 읽기 주기가 너무 짧지 않은지 확인합니다.</td>
+<td>현재 CPU의 사용률, 온도, 부하를 표시합니다.</td>
 </tr>
 <tr>
 <td class="nw">MEMORY</td>
-<td class="nw">사용률, 사용량</td>
-<td></td>
+<td>메모리의 사용률과 사용량을 표시합니다.</td>
 </tr>
 <tr>
 <td class="nw">DISK</td>
-<td class="nw">사용률, 여유 공간</td>
-<td>트렌드 기록이 대부분을 차지합니다. 90%에 가까워지면 오래된 기록이 자동으로 삭제됩니다(9.5절).</td>
+<td>저장 공간의 사용률과 여유 공간을 표시합니다.</td>
 </tr>
 <tr>
 <td class="nw">가동 시간</td>
-<td class="nw">전원을 켠 뒤 지난 시간</td>
-<td>예상보다 짧으면 정전이나 재부팅이 있었던 것입니다.</td>
+<td>전원을 공급한 뒤 경과한 시간을 표시합니다.</td>
 </tr>
 <tr>
 <td class="nw">이더넷 포트</td>
-<td class="nw">포트별 누적 송수신량</td>
-<td></td>
+<td>포트별 누적 송신량과 수신량을 표시합니다.</td>
 </tr>
 </tbody></table></div></div>
 <h2 id="h122">14.4 재시작</h2>
@@ -2916,7 +2910,8 @@
 </section>
 <section class="doc-section" data-src="15-maintenance.md">
 <h1 id="h123" class="chapter"><span class="ch-label">CHAPTER</span><span class="ch-no">15</span><span class="ch-title">유지보수</span></h1><div class="running-title">15. 유지보수</div>
-<p>설정을 백업·복원하고, 초기화하고, 펌웨어를 업데이트합니다. 모두 <strong>시스템 설정 &gt; 시스템 유지보수</strong>에서 하며 관리자만 할 수 있습니다.</p>
+<p>설정을 백업·복원하고, 초기화하고, 펌웨어를 업데이트합니다.</p>
+<p><strong>시스템 설정 &gt; 시스템 유지보수</strong> (관리자 권한만 수행 가능)</p>
 <div class="keep"><h2 id="h124">15.1 백업</h2>
 <p>제품의 설정을 파일 하나로 PC에 저장합니다.</p>
 <ol>
@@ -2932,8 +2927,8 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>설정(RS-485, Modbus TCP 서버, NTP 서버, 로그인 보안 설정, 트렌드 설정, HMI 설정)<br>장비<br>레지스터<br>사용자 계정<br>HMI 화면과 태그</td>
-<td class="nw">포트 주소<br>트렌드 기록 파일<br>시스템 로그, 로그인 이력</td>
+<td>설정 값(RS-485 통신, Modbus TCP 서버, NTP 서버, 로그인 보안, 트렌드 채널·간격, HMI 설정)<br>등록된 장비 리스트<br>장비별 등록 레지스터 리스트<br>사용자 계정 리스트(ID, 권한, 암호화된 비밀번호)<br>HMI 화면과 태그 리스트</td>
+<td class="nw">포트 주소(IP 설정)<br>트렌드 기록 파일<br>시스템 로그<br>로그인 이력</td>
 </tr>
 </tbody></table></div>
 <blockquote class="callout caution"><div class="callout-title">주의</div><p>백업 파일에는 사용자 계정 정보가 들어 있습니다. 아무나 볼 수 없는 곳에 보관하십시오.</p>
@@ -2947,8 +2942,11 @@
 <li><strong>복원</strong>에 백업 파일(<code>.zip</code>)을 끌어다 놓거나 클릭해서 선택합니다.</li>
 <li>제품이 파일을 검증하고 들어 있는 항목을 표시합니다.</li>
 <li>복원할 항목을 선택하고 <strong>[복원 적용]</strong> 을 클릭한 뒤 확인합니다.</li>
-<li>재시작이 끝나면 로그인합니다.</li>
+<li>진행 창에 복원, 재시작, 다시 연결 단계가 표시됩니다.</li>
+<li>재시작이 끝나면 로그인 화면으로 이동합니다. 다시 로그인합니다.</li>
 </ol>
+<figure class="fig w55"><img src="../assets/screens/mnt-restore-preview.png" alt="백업 파일의 검증 결과와 복원 항목 선택"><figcaption><b>그림 15-2</b> 백업 파일의 검증 결과와 복원 항목 선택</figcaption></figure>
+<figure class="fig w55"><img src="../assets/screens/mnt-restore-progress.png" alt="복원 진행 창"><figcaption><b>그림 15-3</b> 복원 진행 창</figcaption></figure>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -2985,20 +2983,10 @@
 <td>같은 형식 버전의 펌웨어에서 만든 백업을 씁니다.</td>
 </tr>
 <tr>
-<td>백업의 장비가 10대를 넘거나 레지스터가 500개를 넘음</td>
-<td>한도 안의 백업을 씁니다.</td>
-</tr>
-<tr>
-<td>백업의 HMI 화면이 10개를 넘거나 태그가 1,000개를 넘음</td>
-<td>HMI 항목을 빼고 복원합니다.</td>
-</tr>
-<tr>
 <td>파일이 손상됐거나 SWR100의 백업 파일이 아님</td>
 <td>올바른 파일을 선택합니다.</td>
 </tr>
 </tbody></table></div></div>
-<blockquote class="callout todo"><div class="callout-title">자료 필요</div><p>파일을 올린 뒤의 검증 결과 화면과 항목 선택 화면의 캡처가 필요합니다.</p>
-</blockquote>
 <h2 id="h127">15.3 초기화 종류</h2>
 <p>초기화는 세 가지이며 초기화 범위가 서로 다릅니다.</p>
 <div class="table-wrap"><table>
@@ -3029,7 +3017,7 @@
 <td><strong>기본값으로</strong></td>
 </tr>
 <tr>
-<td>RS-485, Modbus TCP 서버, NTP 서버</td>
+<td>RS-485, Modbus TCP 서버, 호스트 이름, NTP 서버</td>
 <td class="nw">그대로</td>
 <td class="nw"><strong>기본값으로</strong></td>
 <td><strong>기본값으로</strong></td>
@@ -3102,12 +3090,14 @@
 <li><strong>비밀번호 확인</strong> 창에 지금 로그인한 계정의 비밀번호를 입력하고 <strong>[확인 및 초기화]</strong> 를 클릭합니다<svg class="ico-click" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1.2A5.8 5.8 0 0 0 2.2 7v2.2H8z" fill="#17202b" stroke="none"/><rect x="2.2" y="1.2" width="11.6" height="19.6" rx="5.8"/><path d="M2.2 9.2h11.6M8 1.2v8"/></svg>.</li>
 <li>초기화가 끝나면 제품이 재부팅합니다. 약 1분 뒤 출고 기본 주소로 접속해 <code>admin</code> / <code>admin</code>으로 로그인합니다.</li>
 </ol>
-<figure class="fig w70"><img src="../assets/screens/mnt-factory.png" alt="공장 초기화"><figcaption><b>그림 15-2</b> 공장 초기화</figcaption></figure>
-<figure class="fig w45"><img src="../assets/screens/factory-reset-confirm.png" alt="공장 초기화의 비밀번호 확인 창"><figcaption><b>그림 15-3</b> 공장 초기화의 비밀번호 확인 창</figcaption></figure>
+<figure class="fig w70"><img src="../assets/screens/mnt-factory.png" alt="공장 초기화"><figcaption><b>그림 15-4</b> 공장 초기화</figcaption></figure>
+<figure class="fig w45"><img src="../assets/screens/factory-reset-confirm.png" alt="공장 초기화의 비밀번호 확인 창"><figcaption><b>그림 15-5</b> 공장 초기화의 비밀번호 확인 창</figcaption></figure>
 <ul>
 <li>포트 주소도 출고 기본값(필드 <code>192.168.0.150</code>, 서비스 <code>192.168.1.150</code>)으로 돌아갑니다.</li>
 <li>초기화가 끝날 때까지 전원을 끄지 마십시오.</li>
 </ul>
+<div class="page-break"></div>
+
 <h2 id="h129">15.4 펌웨어 업데이트</h2>
 <p>제조사가 제공한 업데이트 파일(<code>.hex</code>)로 제품의 프로그램을 변경합니다.</p>
 <blockquote class="callout caution"><div class="callout-title">주의</div>
@@ -3125,7 +3115,7 @@
 <li>제품이 재부팅하면서 업데이트를 적용합니다. 약 1분 동안 값 수집과 화면 접속이 끊깁니다.</li>
 <li>다시 로그인하면 업데이트 결과가 표시됩니다. <strong>지금 버전</strong>과 <strong>마지막 업데이트</strong>가 변경되었는지 확인합니다.</li>
 </ol>
-<figure class="fig w60"><img src="../assets/screens/mnt-firmware.png" alt="시스템 업데이트"><figcaption><b>그림 15-4</b> 시스템 업데이트</figcaption></figure>
+<figure class="fig w60"><img src="../assets/screens/mnt-firmware.png" alt="시스템 업데이트"><figcaption><b>그림 15-6</b> 시스템 업데이트</figcaption></figure>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -3176,8 +3166,6 @@
 <li>파일은 64MB까지 올릴 수 있습니다.</li>
 <li>올려 두고 적용하지 않은 파일은 다음에 파일을 올리거나 공장 초기화를 하면 삭제됩니다.</li>
 </ul>
-<blockquote class="callout todo"><div class="callout-title">자료 필요</div><p>파일을 올린 뒤의 목록 화면과 업데이트 결과 화면의 캡처가 필요합니다.</p>
-</blockquote>
 <div class="keep"><h2 id="h131">15.5 정기 점검</h2>
 <div class="table-wrap small"><table>
 <thead>
@@ -3292,14 +3280,14 @@
 </tr>
 </tbody></table></div></div>
 <p>PC의 명령 프롬프트에서 <code>ping 192.168.1.150</code>으로 응답을 확인합니다.</p>
-<div class="keep"><h3 id="h135">포트 주소 분실</h3>
+<h3 id="h135">포트 주소 분실</h3>
 <ol>
 <li>다른 포트로 접속을 시도합니다. 한 포트의 주소만 바꿨다면 다른 포트는 그대로입니다.</li>
 <li>두 포트 모두 접속할 수 없으면 <strong><strong>[리셋 스위치]</strong>를 5초</strong> 눌러 네트워크 초기화를 합니다(2.3절).</li>
 <li>약 40초 뒤 출고 기본 주소(필드 <code>192.168.0.150</code>, 서비스 <code>192.168.1.150</code>)로 접속합니다.</li>
 </ol>
 <p>네트워크 초기화는 포트 주소만 복원합니다. 장비, 레지스터, 사용자, 기록은 삭제되지 않습니다.</p>
-<h2 id="h136">16.3 로그인 불가</h2>
+<div class="keep"><h2 id="h136">16.3 로그인 불가</h2>
 <div class="table-wrap small"><table>
 <thead>
 <tr>
@@ -3424,12 +3412,12 @@
 <td>Modbus TCP 장비 중에는 정해진 <strong>Slave ID</strong>(유닛 ID)로만 응답하는 것이 있습니다.</td>
 </tr>
 </tbody></table></div></div>
-<div class="keep"><h3 id="h140">일부 레지스터 읽기 실패</h3>
+<h3 id="h140">일부 레지스터 읽기 실패</h3>
 <ul>
 <li>장비에 없는 주소를 등록하지 않았는지 확인합니다. 하나의 통신 프레임에서 읽는 레지스터 중 하나라도 없는 주소이면 프레임 전체가 <strong>통신 오류</strong>가 됩니다.</li>
 <li>레지스터의 <strong>타입</strong>이 맞는지 확인합니다(예: Input Register를 Holding Register로 등록).</li>
 </ul>
-<h2 id="h141">16.5 값 이상</h2>
+<div class="keep"><h2 id="h141">16.5 값 이상</h2>
 <p>실시간 모니터링에서 <strong>현재 값</strong> 옆 괄호 안의 원본 값(16진수)을 장비의 표시와 비교합니다.</p>
 <div class="table-wrap small"><table>
 <thead>
@@ -3450,9 +3438,9 @@
 <td><strong>부호</strong>를 <strong>있음</strong>으로 변경합니다.</td>
 </tr>
 <tr>
-<td class="nw">값 표시 오류</td>
-<td>바이트·워드 순서가 반대임</td>
-<td><strong>바이트 오더</strong>를 Big Endian ↔ Little Endian으로 변경합니다(7.1절).</td>
+<td class="nw">2워드 이상인 값이 엉뚱함</td>
+<td>워드 순서가 반대임</td>
+<td><strong>워드 순서</strong>를 <strong>ABCD</strong> ↔ <strong>CDAB</strong>로 변경합니다(7.1절). 1워드 값에는 영향이 없습니다.</td>
 </tr>
 <tr>
 <td class="nw">인접 주소 값 표시</td>
@@ -3588,7 +3576,7 @@
 </tr>
 <tr>
 <td class="nw">CPU</td>
-<td>NXP i.MX6ULL (ARM Cortex-A7)</td>
+<td>ARM Cortex-A7</td>
 </tr>
 <tr>
 <td class="nw">메모리</td>
@@ -4176,8 +4164,8 @@
 <td>16비트 값 하나. Modbus 레지스터 하나가 1워드입니다.</td>
 </tr>
 <tr>
-<td class="nw">바이트 오더</td>
-<td>값의 상위·하위 바이트와 워드를 놓는 순서</td>
+<td class="nw">워드 순서</td>
+<td>2워드 이상인 값에서 워드를 놓는 순서. <strong>ABCD</strong>는 상위 워드가 앞(Big Endian), <strong>CDAB</strong>는 하위 워드가 앞(Little Endian)입니다. 워드 안의 바이트 순서는 바꾸지 않습니다.</td>
 </tr>
 <tr>
 <td class="nw">통신 경보</td>
@@ -4223,10 +4211,41 @@
 <h1 id="h156" class="appendix"><span class="ch-label">APPENDIX</span><span class="ch-no">F</span><span class="ch-title">품질 보증과 고객 지원</span></h1><div class="running-title">부록 F. 품질 보증과 고객 지원</div>
 <h2 id="h157">F.1 품질 보증</h2>
 <p>제품의 보증 기간은 구입한 날부터 1년입니다. 보증 조건과 유상 수리가 되는 경우, 책임의 한계는 이 설명서 앞부분의 「사용 전 확인 사항」을 참조하십시오.</p>
-<h2 id="h158">F.2 고객 지원</h2>
-<p>고장으로 A/S가 필요하거나 제품에 대해 물어볼 것이 있으면 구입처나 당사 영업부로 연락해 주십시오.</p>
-<blockquote class="callout todo"><div class="callout-title">자료 필요</div><p>고객 지원 연락처(전화, 전자우편, 주소, 홈페이지)를 넣어야 합니다.</p>
-</blockquote>
+<div class="keep"><h2 id="h158">F.2 고객 지원</h2>
+<p>A/S와 제품 문의는 구입처나 당사 영업부로 연락해 주십시오.</p>
+<div class="table-wrap small"><table>
+<thead>
+<tr>
+<th class="nw">항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody><tr>
+<td class="nw">회사명</td>
+<td>(주)삼원테크놀로지</td>
+</tr>
+<tr>
+<td class="nw">주소</td>
+<td>(우 14502) 경기도 부천시 송내대로 388, 202-703호 (부천테크노파크)</td>
+</tr>
+<tr>
+<td class="nw">전화</td>
+<td>032-326-9120</td>
+</tr>
+<tr>
+<td class="nw">팩스</td>
+<td>032-326-9119</td>
+</tr>
+<tr>
+<td class="nw">전자우편</td>
+<td><a href="mailto:webmaster@samwontech.com">webmaster@samwontech.com</a></td>
+</tr>
+<tr>
+<td class="nw">홈페이지</td>
+<td><a href="http://www.samwontech.com">www.samwontech.com</a></td>
+</tr>
+</tbody></table></div></div>
+<p>홈페이지의 <strong>고객지원</strong> 메뉴에서 견적/기술문의, A/S 문의, 자료실을 이용할 수 있습니다.</p>
 
 </section>
 </body>

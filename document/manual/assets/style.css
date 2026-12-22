@@ -196,3 +196,6 @@ td.nw, th.nw { white-space: nowrap; }
 
 /* 표 머리글 안의 굵은 글씨는 머리글 색을 따른다 */
 thead th strong { color: inherit; }
+
+/* 원고에서 쪽을 강제로 넘길 때: <div class="page-break"></div> */
+.page-break { break-before: page; height: 0; }

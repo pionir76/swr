@@ -12,7 +12,7 @@ HMI 빌더
 시스템 설정
 Copyright © 2026 Samwontechnology Inc. All rights reserved
 ☰
-◷ 2026-12-21 13:47:22
+◷ 2026-12-22 09:40:48
 admin
 ▾
 LIVE
@@ -50,17 +50,17 @@ TCP 포트
 타임아웃 (ms)
 폴링 주기 (ms)
 AUTO
-바이트 순서
-Big Endian
-Little Endian
+워드 순서
+ABCD
+CDAB
 재시도 횟수
 통신 활성화
 활성
 비활성
 실제 적용 주기
-1604 ms
+1598 ms
 최근 통신 시각
-2026. 12. 21. 13시 47분 20초
+2026. 12. 22. 9시 40분 45초
 통신 상태
 정상
 최근 오류
@@ -113,7 +113,7 @@ Login failed (bad credentials): user01 from ::ffff:127.0.0.1
 12-04 10:12:33
 펼치기
 기록 중
-CPU 15%
+CPU 6%
 메모리 11%
 디스크 9%
 V01R000

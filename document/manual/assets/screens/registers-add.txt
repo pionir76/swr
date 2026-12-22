@@ -33,10 +33,10 @@ kgf
 0.1
 0.01
 0.001
-바이트 오더
-장비 설정 따름
-Big Endian
-Little Endian
+워드 순서
+장비 설정
+ABCD
+CDAB
 읽기/쓰기 속성
 읽기 전용
 쓰기 가능

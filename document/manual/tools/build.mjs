@@ -108,10 +108,12 @@ function convert(md, file) {
 
   // 제목과 그 아래 첫 그림(또는 작은 표)을 한 묶음으로: 제목(과 짧은 문단·절차)만 쪽 끝에 남고 그림이 다음 쪽으로 넘어가지 않게 한다
   {
-    const H = String.raw`<h[23] id="[^"]*">(?:(?!<\/h[23]>)[\s\S])*<\/h[23]>`;
+    const H2 = String.raw`<h2 id="[^"]*">(?:(?!<\/h2>)[\s\S])*<\/h2>`;
+    const H3 = String.raw`<h3 id="[^"]*">(?:(?!<\/h3>)[\s\S])*<\/h3>`;
     const BL = String.raw`(?:\s*(?:<p>(?:(?!<\/p>)[\s\S])*<\/p>|<ol>(?:(?!<\/ol>)[\s\S])*<\/ol>|<ul>(?:(?!<\/ul>)[\s\S])*<\/ul>)){0,3}`;
     const FIG = String.raw`(?:<figure(?:(?!<\/figure>)[\s\S])*<\/figure>|<div class="table-wrap small">(?:(?!<\/table>)[\s\S])*<\/table><\/div>)`;
-    html = html.replace(new RegExp(`${H}${BL}(?:\\s*${H}${BL})?\\s*${FIG}`, "g"), (m) => `<div class="keep">${m}</div>`);
+    // 묶는 범위: h2 [h3] 그림, 또는 h3 그림. 앞 절의 h3가 다음 절의 h2와 묶이지 않게 한다.
+    html = html.replace(new RegExp(`(?:${H2}${BL}(?:\\s*${H3}${BL})?|${H3}${BL})\\s*${FIG}`, "g"), (m) => `<div class="keep">${m}</div>`);
   }
 
   // 그림 번호 (장마다 다시 셈). 제목 처리 뒤라 chapterKey는 파일의 장 번호.

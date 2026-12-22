@@ -12,7 +12,7 @@ HMI 빌더
 시스템 설정
 Copyright © 2026 Samwontechnology Inc. All rights reserved
 ☰
-◷ 2026-12-21 15:11:44
+◷ 2026-12-22 09:41:27
 admin
 ▾
 LIVE
@@ -105,10 +105,10 @@ kgf
 0.1
 0.01
 0.001
-바이트 오더
-장비 설정 따름
-Big Endian
-Little Endian
+워드 순서
+장비 설정
+ABCD
+CDAB
 읽기/쓰기 속성
 읽기 전용
 쓰기 가능
@@ -168,7 +168,7 @@ Login failed (bad credentials): user01 from ::ffff:127.0.0.1
 12-04 10:12:33
 펼치기
 기록 중
-CPU 5%
+CPU 11%
 메모리 11%
 디스크 9%
 V01R000

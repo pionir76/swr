@@ -13,9 +13,9 @@ TCP 포트
 타임아웃 (ms)
 폴링 주기 (ms)
 AUTO
-바이트 순서
-Big Endian
-Little Endian
+워드 순서
+ABCD
+CDAB
 재시도 횟수
 통신 활성화
 활성
