@@ -114,11 +114,21 @@ function convert(md, file) {
     const FIG = String.raw`(?:<figure(?:(?!<\/figure>)[\s\S])*<\/figure>|<div class="table-wrap small">(?:(?!<\/table>)[\s\S])*<\/table><\/div>)`;
     // 묶는 범위: h2 [h3] 그림, 또는 h3 그림. 앞 절의 h3가 다음 절의 h2와 묶이지 않게 한다.
     html = html.replace(new RegExp(`(?:${H2}${BL}(?:\\s*${H3}${BL})?|${H3}${BL})\\s*${FIG}`, "g"), (m) => `<div class="keep">${m}</div>`);
+    // 절차 한 단계와 바로 아래 그림도 한 묶음으로 (번호를 이어 쓴 <ol start="N"> 포함)
+    html = html.replace(new RegExp(String.raw`<ol(?: start="\d+")?>\s*<li>(?:(?!<\/li>)[\s\S])*<\/li>\s*<\/ol>\s*` + FIG, "g"), (m) => `<div class="keep">${m}</div>`);
+    // 그림 뒤에 이어지는 절차의 번호를 잇는다 (번호는 CSS로 그리므로 li에 data-n으로 적는다)
+    html = html.replace(/<ol start="(\d+)">((?:(?!<\/ol>)[\s\S])*)<\/ol>/g, (_, n, body) => { let k = +n; return "<ol>" + body.replace(/<li>/g, () => `<li data-n="${k++}">`) + "</ol>"; });
   }
 
-  // 그림 번호 (장마다 다시 셈). 제목 처리 뒤라 chapterKey는 파일의 장 번호.
-  html = html.replace(/<figcaption>([\s\S]*?)<\/figcaption>/g, (_, cap) =>
-    `<figcaption><b>그림 ${chapterKey ? chapterKey + "-" : ""}${++figNo}</b> ${cap}</figcaption>`);
+  // 그림 번호 (장마다 다시 셈). 한 파일에 장이 여럿이면(부록 A~F) h1을 만날 때마다 장 번호를 바꾼다.
+  chapterKey = ""; figNo = 0;
+  html = html.replace(/<h1 id="[^"]*" class="(\w+)">(?:<span class="ch-label">\w+<\/span><span class="ch-no">(\w+)<\/span>)?|<figcaption>([\s\S]*?)<\/figcaption>/g, (m, kind, no, cap) => {
+    if (kind) { chapterKey = kind === "chapter" ? String(+no) : kind === "appendix" ? no : ""; figNo = 0; return m; }
+    return `<figcaption><b>그림 ${chapterKey ? chapterKey + "-" : ""}${++figNo}</b> ${cap}</figcaption>`;
+  });
+
+  // "**[저장]** 을"처럼 Markdown 때문에 띄어 쓴 조사를 대괄호 표기에 붙인다
+  html = html.replace(/\]<\/strong> (을|를|이|가|은|는|의|와|과|도|로|으로|에|에서)(?=[\s.,)<])/g, "]</strong>$1");
 
   // "클릭합니다" 뒤에 마우스 왼쪽 버튼 아이콘을 붙인다
   html = html.replace(/클릭합니다/g, `클릭합니다<svg class="ico-click" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1.2A5.8 5.8 0 0 0 2.2 7v2.2H8z" fill="#17202b" stroke="none"/><rect x="2.2" y="1.2" width="11.6" height="19.6" rx="5.8"/><path d="M2.2 9.2h11.6M8 1.2v8"/></svg>`);
@@ -235,6 +245,7 @@ try {
     if (r.result.value) { pages = r.result.value; break; }
   }
   if (!pages) throw new Error("paged.js가 끝나지 않았습니다");
+  if (process.env.PRINT) await send("Emulation.setEmulatedMedia", { media: "print" });
   // --figs : 그림이 몇 쪽에 있는지 출력 (검토용)
   if (process.argv.includes("--figs")) {
     const f = await send("Runtime.evaluate", { returnByValue: true, expression:
@@ -245,7 +256,7 @@ try {
   // --tables : 폭을 넘는 표와, 짧은데도 두 줄이 된 칸을 출력 (검토용)
   if (process.argv.includes("--tables")) {
     const f = await send("Runtime.evaluate", { returnByValue: true, expression:
-      `(() => { const out = [];
+      `(() => { const out = []; const process_all = '${process.env.ALLBOX || ""}';
         document.querySelectorAll(".pagedjs_page").forEach((p, i) => {
           p.querySelectorAll(".table-wrap table").forEach((t) => {
             if (t.scrollWidth > t.parentElement.clientWidth + 2 || t.getBoundingClientRect().right > p.querySelector(".pagedjs_page_content").getBoundingClientRect().right + 2)
@@ -262,6 +273,22 @@ try {
           let el = p.querySelector(".pagedjs_page_content");
           while (el && el.lastElementChild && !/^H[234]$/.test(el.tagName)) el = el.lastElementChild;
           if (el && /^H[234]$/.test(el.tagName)) out.push((i + 1) + "쪽 끝에 제목만 남음: " + el.innerText);
+        });
+        // 빈 안내 상자: 쪽 나눔으로 갈라져 제목만 있거나 내용만 없는 상자
+        document.querySelectorAll(".pagedjs_page").forEach((p, i) => {
+          p.querySelectorAll("blockquote").forEach((b) => {
+            const title = b.querySelector(".callout-title");
+            const body = b.innerText.replace(title ? title.innerText : "", "").trim();
+            if (process_all || !body || !title || b.dataset.splitFrom || b.dataset.splitTo)
+              out.push((i + 1) + "쪽 안내 상자: " + (body ? "쪽에서 갈라짐" : "내용 없음") + " [" + (title ? title.innerText : "제목 없음") + "] " + body.slice(0, 30) + " h=" + Math.round(b.getBoundingClientRect().height));
+          });
+          // 테두리나 바탕색만 있고 내용이 없는 상자
+          p.querySelectorAll(".pagedjs_page_content *").forEach((e) => {
+            if (e.closest("svg, table, figure") || e.querySelector("img, svg") || e.innerText.trim()) return;
+            const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+            const bg = cs.backgroundColor !== "rgba(0, 0, 0, 0)", bd = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderLeftWidth) > 0;
+            if ((bg || bd) && r.height > 8 && r.width > 60) out.push((i + 1) + "쪽 빈 상자: <" + e.tagName.toLowerCase() + " class=" + e.className + "> " + Math.round(r.width) + "x" + Math.round(r.height));
+          });
         });
         return out.join("\\n"); })()` });
     console.log(f.result.value || "표 점검: 문제 없음");

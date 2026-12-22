@@ -122,7 +122,7 @@ figcaption { margin-top: 2mm; font-size: 8.8pt; color: var(--muted); }
 figcaption b { color: var(--accent); margin-right: 1.5mm; }
 figure.w90 img { max-width: 90%; } figure.w80 img { max-width: 80%; } figure.w70 img { max-width: 70%; }
 figure.w65 img { max-width: 65%; } figure.w60 img { max-width: 60%; } figure.w55 img { max-width: 55%; } figure.w45 img { max-width: 45%; } figure.w50 img { max-width: 50%; } figure.w40 img { max-width: 40%; }
-figure.w35 img { max-width: 35%; }
+figure.w35 img { max-width: 35%; } figure.w28 img { max-width: 28%; } figure.w18 img { max-width: 18%; } figure.w75 img { max-width: 75%; }
 figure.h120 img { max-height: 120mm; } figure.h150 img { max-height: 150mm; } figure.h100 img { max-height: 100mm; }
 
 /* 번호를 붙인 화면 */
@@ -177,10 +177,12 @@ table.symbols svg { display: block; margin: 0 auto; }
 .parts-box > .part, .parts-box > .part-col { flex: 1; }
 .part-col { display: flex; flex-direction: column; gap: 5mm; }
 .part-label { display: inline-block; font-size: 8.8pt; font-weight: 700; background: #e3e8ef; border: 0.25mm solid #aab4c0; padding: 0.6mm 3mm; margin-bottom: 2mm; }
-.part-img { height: 38mm; border: 0.3mm dashed #c5ceda; border-radius: 2mm; background: #fafbfd; display: flex; align-items: center; justify-content: center; }
-.part-img.tall { height: 96mm; }
+.part-img { height: 33mm; border: 0.3mm dashed #c5ceda; border-radius: 2mm; background: #fafbfd; display: flex; align-items: center; justify-content: center; }
+.part-img.tall { height: 86mm; }
 .part-img img { max-width: 92%; max-height: 92%; }
-.part-note { font-size: 8.6pt; color: var(--muted); margin-top: 1.2mm; min-height: 4mm; }
+.part-note { font-size: 8.8pt; color: var(--ink); text-align: center; margin: 1.2mm 0 3mm; min-height: 4mm; }
+.part-note.part-text { text-align: left; font-weight: 700; margin: 4mm 0 0; }
+.part-note.part-text::before { content: "■ "; color: var(--accent); }
 
 /* 짧은 칸은 줄을 바꾸지 않는다 (build.mjs의 fitTables가 붙인다) */
 td.nw, th.nw { white-space: nowrap; }
@@ -199,3 +201,6 @@ thead th strong { color: inherit; }
 
 /* 원고에서 쪽을 강제로 넘길 때: <div class="page-break"></div> */
 .page-break { break-before: page; height: 0; }
+
+/* 그림 뒤에 이어지는 절차 번호 (build.mjs가 data-n을 적는다) */
+ol > li[data-n]::before { content: attr(data-n); }
