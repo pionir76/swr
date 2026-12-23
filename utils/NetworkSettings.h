@@ -11,8 +11,8 @@ namespace Util {
 //
 // The OS image sets the defaults with systemd-networkd files matched by
 // port position (meta-swr swr-network-config):
-//   /etc/systemd/network/10-swr-field.network     192.168.0.150/24 gw 192.168.0.1
-//   /etc/systemd/network/20-swr-service.network   192.168.1.150/24
+//   /etc/systemd/network/10-swr-field.network     192.168.1.150/24 gw 192.168.1.1
+//   /etc/systemd/network/20-swr-service.network   192.168.0.150/24
 //
 // A change from the web is written to an override file with the same
 // [Match] that sorts first, so networkd uses it instead of the image file:

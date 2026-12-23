@@ -9,8 +9,8 @@ namespace Util {
 //---------------------------------------------------------------------------//
 // The board's two Ethernet ports, read from the OS.
 //
-//   field port   = upper RJ45 = FEC1 (2188000.ethernet), 192.168.0.150/24
-//   service port = lower RJ45 = FEC2 (20b4000.ethernet), 192.168.1.150/24
+//   field port   = upper RJ45 = FEC1 (2188000.ethernet), 192.168.1.150/24
+//   service port = lower RJ45 = FEC2 (20b4000.ethernet), 192.168.0.150/24
 //
 // The OS image (meta-swr swr-network-config) sets the default addresses by
 // port position; the web can override them (NetworkSettings, applied at the

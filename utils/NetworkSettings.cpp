@@ -23,9 +23,9 @@ struct PortFiles {
 
 constexpr PortFiles kPortFiles[] = {
     { "field",   "platform-2188000.ethernet", "10-swr-field.network",   "05-swr-field.network",
-      "192.168.0.150", 24, "192.168.0.1", "8.8.8.8" },
+      "192.168.1.150", 24, "192.168.1.1", "8.8.8.8" },
     { "service", "platform-20b4000.ethernet", "20-swr-service.network", "05-swr-service.network",
-      "192.168.1.150", 24, "", "" },
+      "192.168.0.150", 24, "", "" },
 };
 
 const PortFiles *portFiles(const QString &role)
