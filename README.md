@@ -122,6 +122,7 @@ cmake --build build/wrynose-Release -j8
 | `SR_LOG_PRINT` | `1` | 로그를 표준 출력(journal)에도 씀 |
 | `SR_VERSION` · `SR_REVISION` · `SR_ZCODE` | `1` · `0` · `0` | 제품 버전 정보 |
 | `SR_SCHEMA_VERSION` | `1` | 백업 형식 버전(복원 때 같아야 함) |
+| `SR_API_LOCAL_ONLY` | `ON` | API를 장치 안(127.0.0.1)에서만 받고 CORS 헤더를 붙이지 않음. 웹 화면은 lighttpd(80)가 `/api`를 넘겨 줍니다. **개발 빌드만 `OFF`**(모든 인터페이스 + CORS, PC에서 8080 직접 호출) |
 | `SR_TREND_DEV_TESTDATA` | `OFF` | **개발 전용.** 트렌드에 실제 값 대신 사인파를 기록 |
 | `SR_INIT_DATABASE_SCHEMA` | `OFF` | **개발 전용.** 시작할 때 DB를 지우고 다시 만든 뒤 종료 |
 

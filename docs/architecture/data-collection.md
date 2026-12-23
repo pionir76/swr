@@ -248,6 +248,8 @@ swr/
 
 [5] ApiServer (QHttpServer)
     지정 포트(SR_API_PORT, 기본 8080)에서 HTTP 수신 대기
+    제품 빌드는 127.0.0.1에서만 받는다(SR_API_LOCAL_ONLY=ON). 브라우저 요청은 lighttpd(80)를 거쳐 오므로
+    로그인 이력·로그의 PC 주소는 lighttpd가 붙인 X-Forwarded-For의 마지막 값을 쓴다(루프백 요청일 때만).
     Web UI에서 장비 조회/등록/수정/삭제 요청 → DeviceDatabase 조회/갱신 + DeviceList 동기화 → JSON 응답
     Web UI에서 실시간 레지스터 값 요청 → RegisterTable 조회 → JSON 응답
     폴링 제어 요청 → PollingManager.start() / stop()

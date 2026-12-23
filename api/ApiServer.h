@@ -68,6 +68,7 @@ private:
     static void scheduleReboot(bool restoreTime);
     void setSessionTimeout(int minutes);   // 0 = sessions never expire
     static QString bearerToken(const QHttpServerRequest &request);
+    static QString clientAddress(const QHttpServerRequest &request);
 
     // return 409 while polling status, when ask modify.
     bool rejectIfPolling(QHttpServerResponse &out) const;

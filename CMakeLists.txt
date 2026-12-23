@@ -189,6 +189,17 @@ if(SR_INIT_DATABASE_SCHEMA)
     target_compile_definitions(swr PRIVATE SR_INIT_DATABASE_SCHEMA)
 endif()
 
+# The web UI reaches the API through lighttpd (/api -> 127.0.0.1:8080), so the
+# product listens on the loopback only and sends no CORS headers. Development
+# builds that call the API straight from a PC (Live Server, scripts) set this OFF:
+# cmake -DSR_API_LOCAL_ONLY=OFF ..
+option(SR_API_LOCAL_ONLY "API listens on 127.0.0.1 only, no CORS headers (OFF = DEV: all interfaces + CORS)" ON)
+if(SR_API_LOCAL_ONLY)
+    target_compile_definitions(swr PRIVATE SR_API_LOCAL_ONLY)
+else()
+    message(WARNING "SR_API_LOCAL_ONLY is OFF: API open on every interface with CORS — DEV BUILD ONLY")
+endif()
+
 option(SR_TREND_DEV_TESTDATA "DEV ONLY: Enable synthetic sine-wave trend data at 1s interval" OFF)
 if(SR_TREND_DEV_TESTDATA)
     target_compile_definitions(swr PRIVATE SR_TREND_DEV_TESTDATA)

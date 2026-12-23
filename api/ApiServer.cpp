@@ -78,8 +78,14 @@ bool ApiServer::start(quint16 port, QString& error)
 {
     setupRoutes();
 
+#ifdef SR_API_LOCAL_ONLY
+    // Product: only lighttpd on the device reaches the API (see CMakeLists.txt).
+    const QHostAddress listenAddress = QHostAddress::LocalHost;
+#else
+    const QHostAddress listenAddress = QHostAddress::Any;
+#endif
     auto *tcpServer = new QTcpServer(this);
-    if (!tcpServer->listen(QHostAddress::Any, port)) {
+    if (!tcpServer->listen(listenAddress, port)) {
         error = QStringLiteral("ApiServer failed to listen on port %1: %2")
         .arg(port).arg(tcpServer->errorString());
         delete tcpServer;
@@ -92,7 +98,7 @@ bool ApiServer::start(quint16 port, QString& error)
         return false;
     }
 
-    Util::Logger::info(QStringLiteral("ApiServer listening on port %1").arg(port));
+    Util::Logger::info(QStringLiteral("ApiServer listening on %1:%2").arg(listenAddress.toString()).arg(port));
     return true;
 }
 
@@ -323,7 +329,9 @@ void ApiServer::setupRoutes()
     m_server.route("/<arg>/<arg>/<arg>",       QHttpServerRequest::Method::Options, optionsHandler3);
     m_server.route("/<arg>/<arg>/<arg>/<arg>", QHttpServerRequest::Method::Options, optionsHandler4);
 
-    // 모든 응답에 CORS 헤더 일괄 추가
+#ifndef SR_API_LOCAL_ONLY
+    // DEV builds only: every response gets CORS headers so a page served from a PC
+    // can call the device's API directly. The product is same-origin via lighttpd.
     // Start from the existing headers: on Qt 6.11 (unlike 6.8) Content-Type and
     // Content-Disposition live in the same header list, so a fresh QHttpHeaders drops them.
     m_server.addAfterRequestHandler(this, [](const QHttpServerRequest &, QHttpServerResponse &resp) {
@@ -333,6 +341,7 @@ void ApiServer::setupRoutes()
         h.append(QLatin1String("Access-Control-Allow-Headers"), QLatin1String("Content-Type, Authorization"));
         resp.setHeaders(std::move(h));
     });
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +535,36 @@ QString ApiServer::bearerToken(const QHttpServerRequest &request)
         .remove(QStringLiteral("Bearer ")).trimmed();
 }
 
+//---------------------------------------------------------------------------//
+// The address of the PC behind a request, for the login history and logs.
+// Browsers reach the API through lighttpd on the device, so the peer is the
+// loopback and the PC is the last X-Forwarded-For entry lighttpd appended.
+// The header is read only from the loopback: a client that reaches the API
+// directly (DEV builds) cannot set its own address. IPv4 is shown without the
+// ::ffff: prefix.
+//---------------------------------------------------------------------------//
+static QString plainAddress(const QHostAddress &address)
+{
+    bool isV4 = false;
+    const quint32 v4 = address.toIPv4Address(&isV4);
+    return isV4 ? QHostAddress(v4).toString() : address.toString();
+}
+
+QString ApiServer::clientAddress(const QHttpServerRequest &request)
+{
+    const QHostAddress peer = request.remoteAddress();
+    bool isV4 = false;
+    const quint32 v4 = peer.toIPv4Address(&isV4);
+    if (isV4 ? QHostAddress(v4).isLoopback() : peer.isLoopback()) {
+        const QString forwarded = QString::fromLatin1(request.value("X-Forwarded-For"))
+                                      .section(QLatin1Char(','), -1).trimmed();
+        const QHostAddress pc(forwarded);
+        if (!pc.isNull())
+            return plainAddress(pc);
+    }
+    return plainAddress(peer);
+}
+
 bool ApiServer::rejectIfPolling(QHttpServerResponse &out) const
 {
     if (!m_pollingManager->isRunning()) return false;
@@ -550,7 +589,7 @@ QHttpServerResponse ApiServer::handleLogin(const QHttpServerRequest &request)
     const QJsonObject body = doc.object();
     const QString username = body.value("username").toString();
     const QString password = body.value("password").toString();
-    const QString ip       = request.remoteAddress().toString();
+    const QString ip       = clientAddress(request);
 
     const AppConfig cfg = loadConfig(QStringLiteral(SR_CONFIG_FILE));
 
@@ -628,7 +667,7 @@ QHttpServerResponse ApiServer::handleLogin(const QHttpServerRequest &request)
 QHttpServerResponse ApiServer::handleLogout(const QHttpServerRequest &request)
 {
     const QString username = removeSession(bearerToken(request));
-    const QString ip       = request.remoteAddress().toString();
+    const QString ip       = clientAddress(request);
 
     if (!username.isEmpty()) {
         Model::LoginHistoryEntry hist;

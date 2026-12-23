@@ -48,8 +48,8 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개, 트렌드 파일 1GB, HMI 화면 10개, 리셋 스위치 5초 네트워크 초기화)</td></tr>
-      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-16)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개, 트렌드 파일 1GB, HMI 화면 10개, 리셋 스위치 5초 네트워크 초기화 / 2026-12-23 개정: 필드·서비스 포트 기본 주소 맞바꿈, REST API 장치 내부 전용, 로그인 이력 PC 주소)</td></tr>
+      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-16, 2026-12-23)</td></tr>
       <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
     </table>
@@ -94,7 +94,7 @@
   <tr><th style="width:22%">구간</th><th>연결</th></tr>
   <tr><td class="k">현장 쪽 (수집)</td><td>RS-485: Modbus RTU·ASCII, PC-Link·PC-Link SUM 장비<br>필드 포트(위쪽 RJ45): Modbus TCP, PC-Link SUM TCP 장비</td></tr>
   <tr><td class="k">SWR100 내부</td><td>폴링 → 레지스터 테이블 → 트렌드 기록 · HMI 계산</td></tr>
-  <tr><td class="k">상위 쪽 (제공)</td><td>서비스 포트(아래쪽 RJ45) 또는 필드 포트: 상위 Modbus 마스터(SCADA·HMI) → Modbus TCP 서버(502)<br>웹 브라우저 → 웹 UI(HTTP 80) · REST API(8080), 유지보수 노트북</td></tr>
+  <tr><td class="k">상위 쪽 (제공)</td><td>서비스 포트(아래쪽 RJ45) 또는 필드 포트: 상위 Modbus 마스터(SCADA·HMI) → Modbus TCP 서버(502)<br>웹 브라우저 → 웹 UI(HTTP 80, API는 장치 안에서 전달), 유지보수 노트북</td></tr>
 </table>
 
 <!-- ===================== 2 ===================== -->
@@ -134,10 +134,11 @@
 <h3>2.3 이더넷 포트</h3>
 <table>
   <tr><th>포트</th><th>위치</th><th>리눅스 이름</th><th>기본 주소</th><th>용도</th></tr>
-  <tr><td><b>필드 포트</b> (field)</td><td>위쪽 RJ45 (FEC1)</td><td>eth1</td><td>192.168.0.150/24<br>GW 192.168.0.1, DNS 8.8.8.8</td><td>현장 장비(Modbus TCP 등), 현장망, NTP</td></tr>
-  <tr><td><b>서비스 포트</b> (service)</td><td>아래쪽 RJ45 (FEC2)</td><td>eth0</td><td>192.168.1.150/24<br>GW 없음</td><td>상위 Modbus 마스터, 유지보수 노트북</td></tr>
+  <tr><td><b>필드 포트</b> (field)</td><td>위쪽 RJ45 (FEC1)</td><td>eth1</td><td>192.168.1.150/24<br>GW 192.168.1.1, DNS 8.8.8.8</td><td>현장 장비(Modbus TCP 등), 현장망, NTP</td></tr>
+  <tr><td><b>서비스 포트</b> (service)</td><td>아래쪽 RJ45 (FEC2)</td><td>eth0</td><td>192.168.0.150/24<br>GW 없음</td><td>상위 Modbus 마스터, 유지보수 노트북</td></tr>
 </table>
 <ul>
+  <li><span class="note">기본 주소는 2026-12-23에 맞바꿈 (이전: 필드 192.168.0.150, GW 192.168.0.1 / 서비스 192.168.1.150)</span></li>
   <li>리눅스 이름: 커널의 장치 검색 순서로 붙어 보드상 위치와 상하 반대<br>설정은 이름이 아닌 보드상 위치로 포트 구분</li>
   <li>두 포트는 <b>서로 다른 망</b>으로 구성<br>같은 망이면 케이블 재연결 때 다른 포트 통신이 약 1분 끊김 (2026-11-13 시험)<br>ARP 설정으로 각 포트는 자기 주소에만 응답</li>
   <li>MAC 주소 미기록 상태라 부팅마다 바뀜 <span class="tag tbd">확인 필요</span> 양산 때 포트마다 MAC 2개 기록 필요</li>
@@ -238,7 +239,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
 <ul>
   <li>입력: gpio50, 평소 High (47kΩ 풀업), 누르면 Low</li>
   <li><b>5초 동안 누르고 있으면</b> 네트워크 초기화 (떼기 전에 실행)<br>누르는 동안 램프 변화 없음<br>5초 전에 떼면 동작 없음</li>
-  <li>네트워크 초기화: 두 포트의 IP 주소·프리픽스·게이트웨이·DNS를 기본값으로 (필드 192.168.0.150/24 게이트웨이 192.168.0.1, 서비스 192.168.1.150/24), 약 2초 뒤 재부팅<br>이미 기본 주소여도 재부팅</li>
+  <li>네트워크 초기화: 두 포트의 IP 주소·프리픽스·게이트웨이·DNS를 기본값으로 (필드 192.168.1.150/24 게이트웨이 192.168.1.1, 서비스 192.168.0.150/24), 약 2초 뒤 재부팅<br>이미 기본 주소여도 재부팅</li>
   <li>그대로 두는 것: 장비·레지스터·사용자·HMI·트렌드·로그, 호스트 이름·NTP·Modbus 서버 등 다른 설정, 폴링</li>
   <li>스위치가 떨어진 상태를 한 번 확인한 뒤부터 계수<br>앱 시작 때 이미 눌려 있거나 눌린 채 고장 나면 동작하지 않음</li>
   <li>실패 시 재부팅하지 않고 시스템 로그에 오류 기록<br>깜빡임 뒤 램프는 평소 상태로 돌아오고, 뗐다가 다시 누르면 재시도</li>
@@ -251,7 +252,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td>1</td><td>설정 파일을 출고 기본값으로 (RS-485, 호스트 이름·NTP 서버·언어, Modbus 서버, 로그인 보안 정책, 트렌드 설정)<br>HMI 설정(프로젝트 이름, 값 갱신 주기)은 DB에 있어 2단계에서 함께 삭제</td></tr>
   <tr><td>2</td><td>DB: 장비·레지스터·HMI·사용자(admin 제외)·로그인 이력 삭제, admin 비밀번호를 <code>admin</code>으로</td></tr>
   <tr><td>3</td><td>트렌드 녹화 정지, 기록 파일(<code>.tnd</code>) 모두 삭제, 올려 두고 적용하지 않은 펌웨어 업데이트 파일 삭제</td></tr>
-  <tr><td>4</td><td>이더넷 포트 주소를 기본값으로 (필드 192.168.0.150, 서비스 192.168.1.150)</td></tr>
+  <tr><td>4</td><td>이더넷 포트 주소를 기본값으로 (필드 192.168.1.150, 서비스 192.168.0.150)</td></tr>
   <tr><td>5</td><td>로그인 세션 종료</td></tr>
   <tr><td>6</td><td>시스템 로그 삭제</td></tr>
   <tr><td>7</td><td>OS 시간대 Asia/Seoul, NTP 켬으로 되돌린 뒤 재부팅</td></tr>
@@ -350,7 +351,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><th>서비스</th><th>포트</th><th>내용</th></tr>
   <tr><td>Modbus TCP 서버</td><td>TCP 502 (설정 가능)<br>국번 1 (설정 가능)</td><td>설정으로 켬 (기본 꺼짐)<br>Holding Register 주소 = 통합 주소 (0–65534)<br>읽기 FC03, 쓰기 FC06·FC16 (쓰기는 실제 장비로 전달)<br>여러 워드 레지스터는 첫 워드만<br>레지스터 변경 시 재시작 불필요</td></tr>
   <tr><td>웹 UI</td><td>HTTP 80 (lighttpd)</td><td>정적 화면 + <code>/api</code>를 앱으로 전달<br>요청 크기 최대 64MB (펌웨어 업데이트 파일)</td></tr>
-  <tr><td>REST API</td><td>HTTP 8080</td><td>웹 화면이 쓰는 API, 직접 접속도 가능</td></tr>
+  <tr><td>REST API</td><td>HTTP 8080 (장치 내부 전용)</td><td>웹 화면이 쓰는 API, 웹 UI(80)의 <code>/api</code>로만 접속<br>바깥에서 8080 직접 접속 불가 (2026-12-23부터, 개발 빌드만 열림)</td></tr>
   <tr><td>SSH</td><td>TCP 22</td><td>유지보수용, 양산에도 열어 둠 (7.3)</td></tr>
   <tr><td>LLMNR</td><td>5355</td><td>OS 이름 해석 서비스 (systemd-resolved), 양산에도 유지</td></tr>
   <tr><td>NTP</td><td>(클라이언트)</td><td>시각 동기, 기본 서버 pool.ntp.org</td></tr>
@@ -405,7 +406,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><th style="width:30%">항목</th><th>현재 상태</th></tr>
   <tr><td class="k">웹·API 암호화</td><td>없음 (HTTP)<br>HTTPS 미지원은 사양으로 확정</td></tr>
   <tr><td class="k">SSH</td><td>열려 있음 (사양으로 확정)<br><b>root 비밀번호 로그인 허용</b> (<code>PermitRootLogin yes</code>), <code>PermitEmptyPasswords yes</code>도 켜져 있음<br><span class="tag tbd">확인 필요</span> OS 이미지(meta-swr) 설정, 양산 전 검토 권장</td></tr>
-  <tr><td class="k">REST API 직접 접속</td><td>8080 포트는 모든 주소에서 수신<br>대부분의 API는 인증(로그인 토큰) 필요</td></tr>
+  <tr><td class="k">REST API 직접 접속</td><td>8080 포트는 장치 내부(127.0.0.1)에서만 수신, 바깥에서 직접 접속 불가 (2026-12-23)<br>웹 UI(80)를 거친 요청도 대부분 인증(로그인 토큰) 필요<br>로그인 이력·로그에는 접속한 PC 주소를 기록</td></tr>
   <tr><td class="k">생산 검사 포트 <span class="tag plan">구현 예정</span></td><td>TCP 5000, 인증 없음, 진입 제한 없음 (사용자 결정: 외부 노출 없음)<br>접속할 수 있으면 누구나 공장 초기화(<code>RSTF</code>) 가능 (8.2)</td></tr>
 </table>
 
@@ -455,13 +456,13 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
 </ul>
 
 <h4>검사 구성</h4>
-<pre>  생산 검사 PC ──이더넷── 서비스 포트(아래쪽, 192.168.1.150) ┐
-  시험 장비 A  ──이더넷── 필드 포트(위쪽, 192.168.0.150)     ├ SWR100
+<pre>  생산 검사 PC ──이더넷── 서비스 포트(아래쪽, 192.168.0.150) ┐
+  시험 장비 A  ──이더넷── 필드 포트(위쪽, 192.168.1.150)     ├ SWR100
   시험 장비 B  ──RS-485── RS-485 포트                        ┘</pre>
 <table>
   <tr><th style="width:24%">항목</th><th>값 (고정)</th></tr>
-  <tr><td class="k">검사 서버</td><td>TCP 5000, 부팅하면 항상 수신<br>검사 PC는 <code>192.168.1.150:5000</code>으로 접속<br>동시 연결 1개 (검사 중 새 연결은 거부)</td></tr>
-  <tr><td class="k">시험 장비 A (이더넷)</td><td>자사 PC-Link SUM TCP 장비, <code>192.168.0.160:5000</code>, 국번 1<br>필드 포트 기본 대역(192.168.0.x)이라 플래싱 직후 바로 통신</td></tr>
+  <tr><td class="k">검사 서버</td><td>TCP 5000, 부팅하면 항상 수신<br>검사 PC는 <code>192.168.0.150:5000</code>으로 접속<br>동시 연결 1개 (검사 중 새 연결은 거부)</td></tr>
+  <tr><td class="k">시험 장비 A (이더넷)</td><td>자사 PC-Link SUM TCP 장비, <code>192.168.1.160:5000</code>, 국번 1<br>필드 포트 기본 대역(192.168.1.x)이라 플래싱 직후 바로 통신</td></tr>
   <tr><td class="k">시험 장비 B (RS-485)</td><td>자사 PC-Link SUM 장비, 9600bps 8N1, 국번 1</td></tr>
   <tr><td class="k">검사 프레임</td><td>PC-Link SUM 연속 읽기 1워드: <code>STX 01RSD,01,0001 SUM CR LF</code> (D0001)</td></tr>
   <tr><td class="k">응답 대기</td><td>시험 장비 응답 1초 (TCP는 연결 1초 + 응답 1초)<br>검사 PC는 명령마다 3초 이상 기다릴 것</td></tr>
@@ -552,7 +553,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><th style="width:5%">#</th><th style="width:38%">항목</th><th style="width:14%">담당</th><th>상태·다음 할 일</th></tr>
   <tr><td>1</td><td>수집 성능 측정</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 장비 10대·레지스터 500개 기준<br>장비·시뮬레이터 준비 결정 필요</td></tr>
   <tr><td>2</td><td>Modbus 서버: 연결을 닫지 않고 사라진 마스터 정리 (약 90초)</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 실제 마스터 케이블 분리로 확인</td></tr>
-  <tr><td>3</td><td>장치 OS 호스트 이름이 "smartroute"</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 이미지 설정<br>앱·화면은 SWR100으로 변경 완료</td></tr>
+  <tr><td>3</td><td>장치 OS 호스트 이름이 "smartroute"</td><td>빌드(이미지)</td><td><span class="tag tbd">확인 필요</span> 2026-12-23 결정: swr100으로 변경, 양산 이미지 빌드 때 반영 요청<br>앱·화면은 SWR100으로 변경 완료</td></tr>
   <tr><td>4</td><td>시스템 로그 문구 한글화 (Modbus 연결 거부 로그 포함)</td><td>프론트·백엔드</td><td>보류 (모두 영문, 함께 정하기로 함)</td></tr>
   <tr><td>5</td><td>실시간 화면의 상태·품질 용어, 비트 이름(bitLabels) 표시</td><td>프론트</td><td>보류</td></tr>
   <tr><td>6</td><td>HMI 다음 단계 (C-3·C-4·C-5)</td><td>프론트</td><td>보류</td></tr>
@@ -564,8 +565,8 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td>12</td><td>eMMC 전체 품번, 온도 등급·셀 종류·쓰기 수명·데이터 보존 기간</td><td>하드웨어</td><td><span class="tag tbd">확인 필요</span> 칩 마킹이나 BOM으로 품번 확인 → 데이터시트 (2.5)</td></tr>
   <tr><td>13</td><td>정전 반복 시험 (트렌드 기록·설정 저장 중 전원 차단)</td><td>빌드·백엔드</td><td><span class="tag tbd">확인 필요</span> 미실시<br>부팅·DB·트렌드 파일 정상 여부 확인</td></tr>
   <tr><td>14</td><td>eMMC HS200 검증 범위 확대</td><td>빌드·하드웨어</td><td><span class="tag tbd">확인 필요</span> 현재 보드 1대·상온·단시간<br>여러 보드·온도·장시간 시험 필요</td></tr>
-  <tr><td>15</td><td>생산 검사 모드 (TEST MODE) 구현</td><td>백엔드</td><td><span class="tag plan">구현 예정</span> 사양 8.2 (2026-12-09 등록)<br>검사 서버, 명령 8개, 연결 끊김 시 자동 종료</td></tr>
-  <tr><td>16</td><td>생산 검사 준비: 시험 장비 2대 설정, 검사 PC 프로그램</td><td>생산·개발</td><td><span class="tag tbd">확인 필요</span> 장비 A <code>192.168.0.160:5000</code> 국번 1, 장비 B RS-485 9600 8N1 국번 1<br>검사 PC 프로그램 담당 결정 필요</td></tr>
+  <tr><td>15</td><td>생산 검사 모드 (TEST MODE) 구현</td><td>백엔드</td><td><span class="tag plan">구현 예정</span> 사양 8.2 (2026-12-09 등록)<br>검사 서버, 명령 8개, 연결 끊김 시 자동 종료<br>2026-12-23 결정: 첫 양산 이미지에는 넣지 않고 이후 펌웨어 업데이트로 추가</td></tr>
+  <tr><td>16</td><td>생산 검사 준비: 시험 장비 2대 설정, 검사 PC 프로그램</td><td>생산·개발</td><td><span class="tag tbd">확인 필요</span> 장비 A <code>192.168.1.160:5000</code> 국번 1, 장비 B RS-485 9600 8N1 국번 1<br>검사 PC 프로그램 담당 결정 필요</td></tr>
   <tr><td>17</td><td>장비 10대·레지스터 전체 500개 화면 반영</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 백엔드·화면 모두 기기에 반영해 확인 (2026-12-16)<br>"전체 n / 500" 표시·추가 막기, 장비 "n / 10", 오류 문구<br>남은 일: 프론트 커밋, 한도 도달 시 거부 시험</td></tr>
 </table>
 
