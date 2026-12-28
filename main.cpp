@@ -24,6 +24,7 @@
 #include "modbus_server/ModbusTcpServer.h"
 #include "TrendHandler/TrendFileRecorder.h"
 #include "maintenance/FirmwareUpdate.h"
+#include "testmode/TestModeServer.h"
 
 // ---------------------------------------------------------------------------
 // Apply NTP Config 
@@ -336,6 +337,22 @@ int main(int argc, char *argv[])
             frontPanel.endReset();
     });
     frontPanel.start();
+
+    //-----------------------------------------------------------------//
+    // Production test (TEST MODE): TCP 5000 on the service port.
+    // RSTF is the web's factory reset, with the same condition.
+    //-----------------------------------------------------------------//
+    TestMode::TestModeServer testModeServer(&frontPanel, [&](QString &error) {
+        if (pollingManager.isRunning()) {
+            error = QStringLiteral("polling is running");
+            return false;
+        }
+        int ended = 0;
+        return apiServer.factoryReset(QStringLiteral("test mode"), QString(), ended, error);
+    });
+    QString testModeError;
+    if (!testModeServer.start(testModeError))
+        Util::Logger::error(testModeError);
 
     const int result = app.exec();
 

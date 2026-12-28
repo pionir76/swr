@@ -88,6 +88,9 @@
 - **전면 램프·리셋 스위치** (`utils/FrontPanel`, 사양은 `docs/spec/spec.md` §13·§14)
   - NG·OK 램프로 폴링·통신 경보 상태와 상위 Modbus 활동을 보여 줍니다.
   - 리셋 스위치를 5초 누르면 두 포트의 IP 설정을 이미지 기본값으로 되돌리고 재부팅합니다(네트워크 초기화). 공장 초기화는 웹에서만 합니다.
+- **생산 검사 모드(TEST MODE)** (`testmode/TestModeServer`, 사양은 `document/SWR100_testmode_spec_v0.1_261223.pdf`)
+  - 서비스 포트 TCP 5000. 생산 검사 PC가 기존 검교정 프레임(PC-Link SUM, 국번 01)으로 RS-485·필드 포트·램프·MAC·RTC를 검사하고 공장 초기화합니다.
+  - `TSTS` 전에는 응답하지 않고, 상태는 메모리에만 둡니다(재시작하면 해제). 다른 동작은 멈추지 않습니다.
 - **종료**: SIGTERM을 받으면 트렌드 파일을 닫고, 폴링을 멈추고, 로그를 모두 쓴 뒤 끝납니다.
 
 ---
@@ -157,6 +160,7 @@ swr/
 ├── hmi/HmiExpr.*               # HMI 계산 태그 식 해석·계산 (QtCore만 사용)
 ├── maintenance/                # 백업·복원
 ├── modbus_server/              # Modbus TCP 서버
+├── testmode/                   # 생산 검사 모드 서버 (TCP 5000)
 ├── TrendHandler/               # .tnd 파일 쓰기·녹화·읽기
 ├── utils/                      # Logger, SystemMonitor, NetworkPorts, NetworkSettings, PasswordHash, BuildInfo, FrontPanel
 ├── cmake/buildinfo.cmake       # 빌드 정보 생성

@@ -22,6 +22,7 @@ constexpr int    kResetHalfMs     = 200;
 constexpr int    kBlinkMs         = 200;
 constexpr int    kBlinkGapMs      = 500;
 constexpr int    kStatusEveryMs   = 500;
+constexpr int    kLampTestHalfMs  = 500;
 
 QString gpioPath(int gpio, const char *file)
 {
@@ -118,6 +119,18 @@ void FrontPanel::endReset()
         m_resetEnds = true;
 }
 
+void FrontPanel::setLampTest(bool on)
+{
+    if (on == m_lampTest || !m_available)
+        return;
+    m_lampTest = on;
+    if (on)
+        m_lampTestStart = m_clock.elapsed();
+    else
+        m_lastStatus = m_clock.elapsed() - kStatusEveryMs;   // show the status right away
+    tick();
+}
+
 void FrontPanel::onActivity()
 {
     m_activity = true;
@@ -174,6 +187,12 @@ void FrontPanel::tick()
     }
     case Mode::Normal:
         break;
+    }
+
+    if (m_lampTest) {
+        const bool on = ((now - m_lampTestStart) / kLampTestHalfMs) % 2 == 0;
+        setLamps(on, on);
+        return;
     }
 
     if (now - m_lastStatus >= kStatusEveryMs) {

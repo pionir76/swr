@@ -48,8 +48,8 @@
     <div class="sub">SmartRoute 통신 변환 게이트웨이 · 내부 검토용 초안</div>
     <table>
       <tr><td class="k">모델명</td><td>SWR100</td></tr>
-      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개, 트렌드 파일 1GB, HMI 화면 10개, 리셋 스위치 5초 네트워크 초기화 / 2026-12-23 개정: 필드·서비스 포트 기본 주소 맞바꿈, REST API 장치 내부 전용, 로그인 이력 PC 주소)</td></tr>
-      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-16, 2026-12-23)</td></tr>
+      <tr><td class="k">문서 버전</td><td>v0.1 (초안, 2026-12-03 개정: 펌웨어 업데이트, 미결 사항 정리 / 2026-12-04 개정: 저장 장치(eMMC) 사양, 문장 정리, RS-485 PC-Link SUM / 2026-12-09 개정: 생산 검사 모드(TEST MODE) 사양 추가 / 2026-12-16 개정: 장비 10대, 레지스터 전체 500개, 트렌드 파일 1GB, HMI 화면 10개, 리셋 스위치 5초 네트워크 초기화 / 2026-12-23 개정: 필드·서비스 포트 기본 주소 맞바꿈, REST API 장치 내부 전용, 로그인 이력 PC 주소 / 2026-12-28 개정: 생산 검사 모드 구현, 기존 검교정 프레임·MAC 검사·시각 읽기)</td></tr>
+      <tr><td class="k">작성일</td><td>2026-12-02 (개정 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-16, 2026-12-23, 2026-12-28)</td></tr>
       <tr><td class="k">기준</td><td>백엔드 swr <code>fcdb919</code>, 웹 swr_web <code>356cce2</code>, OS 이미지 wrynose(meta-swr <code>ad9587e</code>, 웹 업데이트 서비스 포함), 정식 PCB(2026-11-13 검수)</td></tr>
       <tr><td class="k">대상 독자</td><td>내부 팀원(개발·하드웨어·영업 검토)</td></tr>
     </table>
@@ -355,7 +355,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td>SSH</td><td>TCP 22</td><td>유지보수용, 양산에도 열어 둠 (7.3)</td></tr>
   <tr><td>LLMNR</td><td>5355</td><td>OS 이름 해석 서비스 (systemd-resolved), 양산에도 유지</td></tr>
   <tr><td>NTP</td><td>(클라이언트)</td><td>시각 동기, 기본 서버 pool.ntp.org</td></tr>
-  <tr><td>생산 검사 (TEST MODE) <span class="tag plan">구현 예정</span></td><td>TCP 5000</td><td>생산 검사 PC용 ASCII 명령 서버, 항상 켜짐 (8.2)</td></tr>
+  <tr><td>생산 검사 (TEST MODE)</td><td>TCP 5000</td><td>생산 검사 PC용 서버 (기존 검교정 프레임), 서비스 포트로 들어온 연결만, 항상 켜짐 (8.2)<br>첫 양산 이미지에는 없음, 펌웨어 업데이트로 추가</td></tr>
 </table>
 <ul>
   <li><b>HTTPS 미지원</b> (사양 확정)<br>웹과 API는 평문 HTTP</li>
@@ -407,7 +407,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td class="k">웹·API 암호화</td><td>없음 (HTTP)<br>HTTPS 미지원은 사양으로 확정</td></tr>
   <tr><td class="k">SSH</td><td>열려 있음 (사양으로 확정)<br><b>root 비밀번호 로그인 허용</b> (<code>PermitRootLogin yes</code>), <code>PermitEmptyPasswords yes</code>도 켜져 있음<br><span class="tag tbd">확인 필요</span> OS 이미지(meta-swr) 설정, 양산 전 검토 권장</td></tr>
   <tr><td class="k">REST API 직접 접속</td><td>8080 포트는 장치 내부(127.0.0.1)에서만 수신, 바깥에서 직접 접속 불가 (2026-12-23)<br>웹 UI(80)를 거친 요청도 대부분 인증(로그인 토큰) 필요<br>로그인 이력·로그에는 접속한 PC 주소를 기록</td></tr>
-  <tr><td class="k">생산 검사 포트 <span class="tag plan">구현 예정</span></td><td>TCP 5000, 인증 없음, 진입 제한 없음 (사용자 결정: 외부 노출 없음)<br>접속할 수 있으면 누구나 공장 초기화(<code>RSTF</code>) 가능 (8.2)</td></tr>
+  <tr><td class="k">생산 검사 포트</td><td>TCP 5000, 서비스 포트로 들어온 연결만 받음, 인증 없음, 진입 제한 없음 (사용자 결정: 외부 노출 없음)<br>접속할 수 있으면 누구나 공장 초기화(<code>RSTF</code>) 가능 (8.2)</td></tr>
 </table>
 
 <!-- ===================== 8 ===================== -->
@@ -422,7 +422,7 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td class="k">시각</td><td>NTP 사용·수동 시각 설정, 시간대(기본 Asia/Seoul), RTC 유지</td></tr>
   <tr><td class="k">상태 확인</td><td>CPU·메모리·디스크·온도<br>포트 링크·속도·주소<br>빌드 정보 (커밋·빌드 시각)</td></tr>
   <tr><td class="k">펌웨어 업데이트</td><td>웹에서 업데이트 파일(<code>.hex</code>)을 올려 적용, 관리자만 (8.1)</td></tr>
-  <tr><td class="k">생산 검사 모드 <span class="tag plan">구현 예정</span></td><td>생산 검사 PC가 TCP 5000으로 하드웨어 검사 명령 전송 (8.2)</td></tr>
+  <tr><td class="k">생산 검사 모드</td><td>생산 검사 PC가 서비스 포트 TCP 5000으로 기존 검교정 프레임을 보내 하드웨어 검사·출고 초기화 (8.2)</td></tr>
 </table>
 
 <h3>8.1 펌웨어 업데이트 (2026-12-03)</h3>
@@ -448,60 +448,18 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <li><b>시험:</b> 2026-12-03 정식 PCB에서 웹 화면으로 swr 실행 파일·웹 파일·텍스트 파일 교체 성공 (결과 <code>ok</code>, 파일 3개 md5 일치)<br>실패 스크립트가 <code>fail</code>로 기록됨을 확인</li>
 </ul>
 
-<h3 style="break-before:page">8.2 생산 검사 모드 (TEST MODE) <span class="tag plan">구현 예정</span></h3>
+<h3 style="break-before:page">8.2 생산 검사 모드 (TEST MODE)</h3>
 <ul>
-  <li><b>목적:</b> 생산팀이 SWR100 하드웨어(RS-485, 필드 포트, 램프, RTC)를 검사하고 출고 상태로 초기화</li>
-  <li><b>상태:</b> 2026-12-09 사양 등록, 구현 전 (11.2 #15)</li>
-  <li><b>조건:</b> 플래싱 직후 아무 설정도 하지 않은 상태에서 바로 검사 가능<br>검사에 쓰는 값은 모두 고정값 (장치 설정과 무관)</li>
-</ul>
-
-<h4>검사 구성</h4>
-<pre>  생산 검사 PC ──이더넷── 서비스 포트(아래쪽, 192.168.0.150) ┐
-  시험 장비 A  ──이더넷── 필드 포트(위쪽, 192.168.1.150)     ├ SWR100
-  시험 장비 B  ──RS-485── RS-485 포트                        ┘</pre>
-<table>
-  <tr><th style="width:24%">항목</th><th>값 (고정)</th></tr>
-  <tr><td class="k">검사 서버</td><td>TCP 5000, 부팅하면 항상 수신<br>검사 PC는 <code>192.168.0.150:5000</code>으로 접속<br>동시 연결 1개 (검사 중 새 연결은 거부)</td></tr>
-  <tr><td class="k">시험 장비 A (이더넷)</td><td>자사 PC-Link SUM TCP 장비, <code>192.168.1.160:5000</code>, 국번 1<br>필드 포트 기본 대역(192.168.1.x)이라 플래싱 직후 바로 통신</td></tr>
-  <tr><td class="k">시험 장비 B (RS-485)</td><td>자사 PC-Link SUM 장비, 9600bps 8N1, 국번 1</td></tr>
-  <tr><td class="k">검사 프레임</td><td>PC-Link SUM 연속 읽기 1워드: <code>STX 01RSD,01,0001 SUM CR LF</code> (D0001)</td></tr>
-  <tr><td class="k">응답 대기</td><td>시험 장비 응답 1초 (TCP는 연결 1초 + 응답 1초)<br>검사 PC는 명령마다 3초 이상 기다릴 것</td></tr>
-</table>
-
-<h4>명령</h4>
-<ul>
-  <li>명령과 응답은 ASCII, 모두 CR LF로 끝남</li>
-  <li>성공 <code>…OK</code>, 실패 <code>…NG</code> (예: <code>COMSOK</code> / <code>COMSNG</code>)</li>
-  <li><code>TSTS</code> 전에 받은 명령, 알 수 없는 명령은 무시 (응답 없음)</li>
-</ul>
-<table>
-  <tr><th style="width:20%">명령</th><th>동작</th><th style="width:22%">응답</th></tr>
-  <tr><td><code>TSTS</code></td><td>테스트 모드 진입<br>폴링 정지 (RS-485 포트를 검사가 사용)<br>NG·OK 램프 끔</td><td><code>TSTSOK</code></td></tr>
-  <tr><td><code>TSTE</code></td><td>테스트 모드 종료<br>램프 시험 중이면 멈춤<br>진입 전에 폴링 중이었으면 폴링 다시 시작, 램프 평소 표시로 복귀</td><td><code>TSTEOK</code></td></tr>
-  <tr><td><code>COMS</code></td><td>RS-485로 검사 프레임 전송, 응답 확인</td><td><code>COMSOK</code> / <code>COMSNG</code></td></tr>
-  <tr><td><code>COME</code></td><td>필드 포트로 시험 장비 A에 연결해 검사 프레임 전송, 응답 확인</td><td><code>COMEOK</code> / <code>COMENG</code></td></tr>
-  <tr><td><code>LEDS</code></td><td>램프 시험 시작 (<code>LEDE</code>까지 계속)<br>NG·OK 램프(우측 위·아래)를 0.5초 간격으로 함께 깜빡임<br>RS-485로 검사 프레임을 0.5초마다 보내 시리얼 통신 표시 램프(좌측 위)를 깜빡이게 함<br>전원 램프(좌측 아래)는 하드웨어라 항상 켜짐</td><td><code>LEDSOK</code> (바로 응답)</td></tr>
-  <tr><td><code>LEDE</code></td><td>램프 시험 종료, NG·OK 끔, RS-485 반복 전송 멈춤</td><td><code>LEDEOK</code></td></tr>
-  <tr><td><code>RTCS,YY,MM,DD,hh,mm</code></td><td>시각 설정: 20YY-MM-DD hh:mm:00 (장치 시간대 기준, 기본 Asia/Seoul)<br>시스템 시각과 RTC에 함께 씀<br>각 값 2자리 10진수, 없는 날짜·범위 밖 값은 실패<br>NTP 설정은 바꾸지 않음</td><td><code>RTCSOK</code> / <code>RTCSNG</code></td></tr>
-  <tr><td><code>RSTF</code></td><td>공장 초기화 (웹과 같음, 3.4)<br>초기화를 마친 뒤 응답을 보내고 재부팅<br>재부팅으로 연결 끊김</td><td><code>RSTFOK</code> / <code>RSTFNG</code></td></tr>
-</table>
-<ul>
-  <li><b>응답 판정 (<code>COMS</code>·<code>COME</code>):</b> 국번 01의 응답 프레임이 STX·체크섬·CR LF까지 맞으면 성공<br>시험 장비가 <code>RSD,NG</code>로 답해도 통신 자체는 정상이므로 성공<br>응답 없음·체크섬 오류·형식 오류는 실패</li>
-  <li><b>연결이 끊기면</b> 테스트 모드 자동 종료 (<code>TSTE</code>와 같은 처리)<br>검사 PC가 멈춰도 램프 깜빡임·폴링 정지가 남지 않음</li>
-  <li><b>검사 순서 권장:</b> <code>TSTS</code> → <code>COMS</code> → <code>COME</code> → <code>LEDS</code>(작업자 육안 확인) → <code>LEDE</code> → <code>RTCS</code> → <code>RSTF</code><br><code>RSTF</code>는 마지막 (재부팅으로 연결이 끊김, 시각·RTC는 초기화하지 않음)</li>
-  <li><b>결과 보존:</b> 검사 결과는 검사 PC가 보관<br>swr도 명령과 결과를 시스템 로그에 남기지만, <code>RSTF</code>가 시스템 로그를 지우므로 출고품에는 남지 않음</li>
+  <li><b>상세 사양:</b> 별도 문서 「SWR100 생산 검사 모드(TEST MODE) 사양 v0.1」 (<code>document/SWR100_testmode_spec_v0.1_261223.pdf</code>, 2026-12-28 개정)</li>
+  <li><b>목적:</b> 생산 작업자가 최종 제품 검사를 순서대로 진행 (RS-485, 필드 포트, 램프, MAC 주소 주입, RTC, 출고 상태로 초기화)</li>
+  <li><b>상태:</b> 2026-12-28 구현, 첫 양산 이미지에는 없고 펌웨어 업데이트로 추가 (11.2 #15)</li>
+  <li><b>검사 서버:</b> 서비스 포트 TCP 5000 (<code>192.168.0.150:5000</code>), 부팅하면 항상 수신<br>서비스 포트로 들어온 연결만 받음, 연결 1개 (새 연결이 오면 기존 연결을 끊고 새 연결을 받음)</li>
+  <li><b>통신:</b> 기존 검교정 통신 프레임 (PC-Link SUM, 국번 01), 검사 프로그램은 고치지 않음</li>
+  <li><b>동작 원칙:</b> <code>TSTS</code> 전에는 응답 없음, 상태는 메모리에만 둠 (재부팅·재시작하면 자동 해제), 연결이 끊기면 자동 종료<br>다른 동작은 멈추지 않음 (공장 초기화 상태에서 쓰는 기능)</li>
+  <li><b>명령:</b> <code>TSTS</code>·<code>TSTE</code> 진입·종료, <code>COMS</code> RS-485 시험 장비 B, <code>COME</code> 필드 포트 시험 장비 A (<code>192.168.1.160:5000</code>), <code>LEDS</code>·<code>LEDE</code> 램프 시험, <code>MAC</code> 두 포트 MAC 주소가 자사 블록 <code>98-06-37-7</code>인지, 시각 쓰기·읽기, <code>RSTF</code> 공장 초기화 후 재부팅</li>
   <li><b>보안:</b> 인증·진입 시간 제한 없음 (사용자 결정, 서비스 포트는 외부에 노출하지 않음)</li>
 </ul>
 
-<h4>구현 방향</h4>
-<ul>
-  <li>swr 안의 별도 모듈로 구현, 기존 폴링·API 코드와 분리<br>기존 기능은 공개된 동작만 사용 (폴링 정지·시작, 램프, 공장 초기화, 시각 설정)</li>
-  <li>별도 프로그램으로 만들지 않는 이유: RS-485 포트, 램프 GPIO, 공장 초기화를 swr이 갖고 있어 두 프로그램이 같은 장치를 다툼</li>
-  <li>RS-485 검사는 포트를 9600 8N1로 직접 열어 사용 (장치의 RS-485 설정과 무관), 테스트 모드 종료 시 설정대로 복귀</li>
-  <li>부하: 연결이 없을 때는 수신 대기만 하므로 CPU 사용 없음, 스레드 추가 없음, 메모리 수십 KB 수준 (추정)</li>
-</ul>
-
-<!-- ===================== 9 ===================== -->
 <h2>9. 웹 화면 기능</h2>
 <table>
   <tr><th style="width:22%">화면</th><th>내용</th></tr>
@@ -565,8 +523,8 @@ HS200 쓰기 값: 시험용 장치 트리 23~25MB/s, 플래싱한 이미지 28MB
   <tr><td>12</td><td>eMMC 전체 품번, 온도 등급·셀 종류·쓰기 수명·데이터 보존 기간</td><td>하드웨어</td><td><span class="tag tbd">확인 필요</span> 칩 마킹이나 BOM으로 품번 확인 → 데이터시트 (2.5)</td></tr>
   <tr><td>13</td><td>정전 반복 시험 (트렌드 기록·설정 저장 중 전원 차단)</td><td>빌드·백엔드</td><td><span class="tag tbd">확인 필요</span> 미실시<br>부팅·DB·트렌드 파일 정상 여부 확인</td></tr>
   <tr><td>14</td><td>eMMC HS200 검증 범위 확대</td><td>빌드·하드웨어</td><td><span class="tag tbd">확인 필요</span> 현재 보드 1대·상온·단시간<br>여러 보드·온도·장시간 시험 필요</td></tr>
-  <tr><td>15</td><td>생산 검사 모드 (TEST MODE) 구현</td><td>백엔드</td><td><span class="tag plan">구현 예정</span> 사양 8.2 (2026-12-09 등록)<br>검사 서버, 명령 8개, 연결 끊김 시 자동 종료<br>2026-12-23 결정: 첫 양산 이미지에는 넣지 않고 이후 펌웨어 업데이트로 추가</td></tr>
-  <tr><td>16</td><td>생산 검사 준비: 시험 장비 2대 설정, 검사 PC 프로그램</td><td>생산·개발</td><td><span class="tag tbd">확인 필요</span> 장비 A <code>192.168.1.160:5000</code> 국번 1, 장비 B RS-485 9600 8N1 국번 1<br>검사 PC 프로그램 담당 결정 필요</td></tr>
+  <tr><td>15</td><td>생산 검사 모드 (TEST MODE) 구현</td><td>백엔드</td><td><span class="tag tbd">확인 필요</span> 사양 8.2 (2026-12-09 등록, 2026-12-28 개정)<br>2026-12-28 구현, 개발 장치에서 명령·응답 시험 완료<br>남은 확인: 공장 초기화 상태 장치에서 <code>RSTF</code> 실제 실행, 시험 장비 B로 <code>COMS</code> 정상 응답, MAC 주입 보드로 <code>MAC</code> 정상<br>2026-12-23 결정: 첫 양산 이미지에는 넣지 않고 이후 펌웨어 업데이트로 추가</td></tr>
+  <tr><td>16</td><td>생산 검사 준비: 시험 장비 2대 설정, 검사 PC 프로그램</td><td>생산·개발</td><td><span class="tag tbd">확인 필요</span> 장비 A <code>192.168.1.160:5000</code> 국번 1, 장비 B RS-485 9600 8N1 국번 1<br>검사 PC 프로그램은 기존 검교정 프로그램을 그대로 사용 (2026-12-28)</td></tr>
   <tr><td>17</td><td>장비 10대·레지스터 전체 500개 화면 반영</td><td>프론트</td><td><span class="tag tbd">확인 필요</span> 백엔드·화면 모두 기기에 반영해 확인 (2026-12-16)<br>"전체 n / 500" 표시·추가 막기, 장비 "n / 10", 오류 문구<br>남은 일: 프론트 커밋, 한도 도달 시 거부 시험</td></tr>
 </table>
 
