@@ -16,6 +16,10 @@ set(SR_VERSION 1)
 set(SR_REVISION 0)
 set(SR_ZCODE 0)
 set(SR_SCHEMA_VERSION 1)
+# Yocto pins SOURCE_DATE_EPOCH (reproducible builds) and string(TIMESTAMP)
+# follows it, which froze the date at the recipe's first build. Use the real
+# clock; cmake/buildinfo.cmake does the same for the build time.
+unset(ENV{SOURCE_DATE_EPOCH})
 string(TIMESTAMP SR_LAST_UPDATE_DATE "%Y-%m-%d")   # cmake 실행 시 자동 설정
 
 # ---------------------------------------------------------------------------
@@ -114,7 +118,6 @@ add_executable(swr
   utils/PasswordHash.h utils/PasswordHash.cpp
   utils/BuildInfo.h utils/BuildInfo.cpp
   utils/FrontPanel.h utils/FrontPanel.cpp
-  testmode/TestModeServer.h testmode/TestModeServer.cpp
   modbus_server/ModbusTcpServer.h modbus_server/ModbusTcpServer.cpp
   maintenance/BackupModels.h
   maintenance/BackupManager.h maintenance/BackupManager.cpp
@@ -199,6 +202,16 @@ if(SR_API_LOCAL_ONLY)
     target_compile_definitions(swr PRIVATE SR_API_LOCAL_ONLY)
 else()
     message(WARNING "SR_API_LOCAL_ONLY is OFF: API open on every interface with CORS — DEV BUILD ONLY")
+endif()
+
+# Production test mode (TCP 5000 on the service port, see
+# document/SWR100_testmode_spec_v0.1_261223.pdf). Left out of the first
+# production image; added later by a firmware update built with -DSR_TEST_MODE=ON.
+option(SR_TEST_MODE "Production test mode server (TCP 5000 on the service port)" OFF)
+if(SR_TEST_MODE)
+    target_sources(swr PRIVATE testmode/TestModeServer.h testmode/TestModeServer.cpp)
+    target_compile_definitions(swr PRIVATE SR_TEST_MODE)
+    message(STATUS "SR_TEST_MODE     : ON (production test server on TCP 5000)")
 endif()
 
 option(SR_TREND_DEV_TESTDATA "DEV ONLY: Enable synthetic sine-wave trend data at 1s interval" OFF)

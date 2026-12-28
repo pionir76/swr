@@ -24,7 +24,9 @@
 #include "modbus_server/ModbusTcpServer.h"
 #include "TrendHandler/TrendFileRecorder.h"
 #include "maintenance/FirmwareUpdate.h"
+#ifdef SR_TEST_MODE
 #include "testmode/TestModeServer.h"
+#endif
 
 // ---------------------------------------------------------------------------
 // Apply NTP Config 
@@ -338,9 +340,10 @@ int main(int argc, char *argv[])
     });
     frontPanel.start();
 
+#ifdef SR_TEST_MODE
     //-----------------------------------------------------------------//
-    // Production test (TEST MODE): TCP 5000 on the service port.
-    // RSTF is the web's factory reset, with the same condition.
+    // Production test (TEST MODE, cmake -DSR_TEST_MODE=ON): TCP 5000 on
+    // the service port. RSTF is the web's factory reset, same condition.
     //-----------------------------------------------------------------//
     TestMode::TestModeServer testModeServer(&frontPanel, [&](QString &error) {
         if (pollingManager.isRunning()) {
@@ -353,6 +356,7 @@ int main(int argc, char *argv[])
     QString testModeError;
     if (!testModeServer.start(testModeError))
         Util::Logger::error(testModeError);
+#endif
 
     const int result = app.exec();
 

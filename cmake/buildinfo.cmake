@@ -29,6 +29,9 @@ if(EXISTS "${OUT}")
     file(READ "${OUT}" old)
 endif()
 if(NOT old MATCHES "SR_BUILD_COMMIT \"${commit}\"")
+    # Yocto sets SOURCE_DATE_EPOCH, which string(TIMESTAMP) would return instead
+    # of the real time.
+    unset(ENV{SOURCE_DATE_EPOCH})
     string(TIMESTAMP now "%Y-%m-%dT%H:%M:%SZ" UTC)
     file(WRITE "${OUT}" "#pragma once\n#define SR_BUILD_COMMIT \"${commit}\"\n#define SR_BUILD_TIME \"${now}\"\n")
 endif()
