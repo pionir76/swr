@@ -252,12 +252,12 @@ void TrendFileRecorder::onTimer()
     using RT = DataCollection::Model::RegisterType;
 
     quint16 values[16] = {};
-#ifndef SR_TREND_DEV_TESTDATA
+#ifndef SR_TREND_TEST_MODE
     const QDateTime nowUtc = QDateTime::currentDateTimeUtc();
 #endif
 
     for (int i = 0; i < m_channelIds.size(); ++i) {
-#ifdef SR_TREND_DEV_TESTDATA
+#ifdef SR_TREND_TEST_MODE
         const qint64 ts = QDateTime::currentSecsSinceEpoch();
         const double base = 30000.0 + i * 1000.0;
         const double amp  = 25000.0 - i * 500.0;

@@ -88,7 +88,7 @@
 - **전면 램프·리셋 스위치** (`utils/FrontPanel`, 사양은 `docs/spec/spec.md` §13·§14)
   - NG·OK 램프로 폴링·통신 경보 상태와 상위 Modbus 활동을 보여 줍니다.
   - 리셋 스위치를 5초 누르면 두 포트의 IP 설정을 이미지 기본값으로 되돌리고 재부팅합니다(네트워크 초기화). 공장 초기화는 웹에서만 합니다.
-- **생산 검사 모드(TEST MODE)** (`testmode/TestModeServer`, 사양은 `document/SWR100_testmode_spec_v0.1_261223.pdf`). **`SR_TEST_MODE=ON`으로 빌드할 때만 들어갑니다.** 1차 양산 이미지에는 없고, 나중에 펌웨어 업데이트로 추가합니다.
+- **생산 검사 모드(TEST MODE)** (`testmode/TestModeServer`, 사양은 `document/SWR100_testmode_spec_v0.1_261223.pdf`). 빌드 옵션 없이 항상 들어가고 항상 돌아갑니다.
   - 서비스 포트 TCP 5000. 생산 검사 PC가 기존 검교정 프레임(PC-Link SUM, 국번 01)으로 RS-485·필드 포트·램프·MAC·RTC를 검사하고 공장 초기화합니다.
   - `TSTS` 전에는 응답하지 않고, 상태는 메모리에만 둡니다(재시작하면 해제). 다른 동작은 멈추지 않습니다.
 - **종료**: SIGTERM을 받으면 트렌드 파일을 닫고, 폴링을 멈추고, 로그를 모두 쓴 뒤 끝납니다.
@@ -126,8 +126,7 @@ cmake --build build/wrynose-Release -j8
 | `SR_VERSION` · `SR_REVISION` · `SR_ZCODE` | `1` · `0` · `0` | 제품 버전 정보 |
 | `SR_SCHEMA_VERSION` | `1` | 백업 형식 버전(복원 때 같아야 함) |
 | `SR_API_LOCAL_ONLY` | `ON` | API를 장치 안(127.0.0.1)에서만 받고 CORS 헤더를 붙이지 않음. 웹 화면은 lighttpd(80)가 `/api`를 넘겨 줍니다. **개발 빌드만 `OFF`**(모든 인터페이스 + CORS, PC에서 8080 직접 호출) |
-| `SR_TEST_MODE` | `OFF` | 생산 검사 모드 서버(서비스 포트 TCP 5000)와 램프 시험을 넣음. 1차 양산 이미지는 `OFF` |
-| `SR_TREND_DEV_TESTDATA` | `OFF` | **개발 전용.** 트렌드에 실제 값 대신 사인파를 기록 |
+| `SR_TREND_TEST_MODE` | `OFF` | **개발 전용(트렌드 테스트 모드).** 트렌드에 실제 값 대신 사인파를 기록. 생산 검사 모드와는 별개 |
 | `SR_INIT_DATABASE_SCHEMA` | `OFF` | **개발 전용.** 시작할 때 DB를 지우고 다시 만든 뒤 종료 |
 
 빌드할 때마다 git 커밋을 `build/.../generated/buildinfo.h`에 적습니다(`cmake/buildinfo.cmake`). 커밋하지 않은 변경이 있으면 `<커밋>-dirty.<해시>`가 됩니다. 빌드 시각(UTC, `…Z`)은 이 문자열이 바뀐 빌드의 시각입니다(Yocto가 고정하는 `SOURCE_DATE_EPOCH`는 쓰지 않음). 두 값은 시작 로그와 `GET /api/system/info`(`buildCommit`, `buildTime`)에 나옵니다.
@@ -161,7 +160,7 @@ swr/
 ├── hmi/HmiExpr.*               # HMI 계산 태그 식 해석·계산 (QtCore만 사용)
 ├── maintenance/                # 백업·복원
 ├── modbus_server/              # Modbus TCP 서버
-├── testmode/                   # 생산 검사 모드 서버 (TCP 5000, SR_TEST_MODE=ON일 때만)
+├── testmode/                   # 생산 검사 모드 서버 (TCP 5000)
 ├── TrendHandler/               # .tnd 파일 쓰기·녹화·읽기
 ├── utils/                      # Logger, SystemMonitor, NetworkPorts, NetworkSettings, PasswordHash, BuildInfo, FrontPanel
 ├── cmake/buildinfo.cmake       # 빌드 정보 생성

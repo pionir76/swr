@@ -30,8 +30,7 @@ namespace Util {
 //              stay off until the device reboots (network reset). If the
 //              reset fails, the lamps show the status again after the blink.
 //   lamp test  NG and OK blink together every 0.5 s while the production
-//              test asks for it (setLampTest, SR_TEST_MODE builds only),
-//              then the status again.
+//              test asks for it (setLampTest), then the status again.
 //
 // Reset switch
 //   Held for kResetHoldMs (5 s) → resetHeld() once per press. A press is
@@ -57,9 +56,7 @@ public:
 
     void indicateReset();    // fast blink, shown while the reset runs
     void endReset();         // the reset failed: back to the status after the blink
-#ifdef SR_TEST_MODE
     void setLampTest(bool on);   // production test (TestModeServer)
-#endif
 
 public slots:
     void onActivity();       // an upper Modbus master was served
@@ -83,12 +80,10 @@ private:
     Mode          m_mode      = Mode::Startup;
     qint64        m_modeStart = 0;
     bool          m_resetEnds = false;   // leave Mode::Reset once the blink is over
-#ifdef SR_TEST_MODE
 
     // Lamp test (production test)
     bool          m_lampTest      = false;
     qint64        m_lampTestStart = 0;
-#endif
 
     // Lamp state wanted from the device status (updated every 0.5 s)
     bool          m_wantNg = false;

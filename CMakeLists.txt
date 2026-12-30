@@ -118,6 +118,7 @@ add_executable(swr
   utils/PasswordHash.h utils/PasswordHash.cpp
   utils/BuildInfo.h utils/BuildInfo.cpp
   utils/FrontPanel.h utils/FrontPanel.cpp
+  testmode/TestModeServer.h testmode/TestModeServer.cpp
   modbus_server/ModbusTcpServer.h modbus_server/ModbusTcpServer.cpp
   maintenance/BackupModels.h
   maintenance/BackupManager.h maintenance/BackupManager.cpp
@@ -204,19 +205,12 @@ else()
     message(WARNING "SR_API_LOCAL_ONLY is OFF: API open on every interface with CORS — DEV BUILD ONLY")
 endif()
 
-# Production test mode (TCP 5000 on the service port, see
-# document/SWR100_testmode_spec_v0.1_261223.pdf). Left out of the first
-# production image; added later by a firmware update built with -DSR_TEST_MODE=ON.
-option(SR_TEST_MODE "Production test mode server (TCP 5000 on the service port)" OFF)
-if(SR_TEST_MODE)
-    target_sources(swr PRIVATE testmode/TestModeServer.h testmode/TestModeServer.cpp)
-    target_compile_definitions(swr PRIVATE SR_TEST_MODE)
-    message(STATUS "SR_TEST_MODE     : ON (production test server on TCP 5000)")
-endif()
-
-option(SR_TREND_DEV_TESTDATA "DEV ONLY: Enable synthetic sine-wave trend data at 1s interval" OFF)
-if(SR_TREND_DEV_TESTDATA)
-    target_compile_definitions(swr PRIVATE SR_TREND_DEV_TESTDATA)
-    message(WARNING "SR_TREND_DEV_TESTDATA enabled — DEV BUILD ONLY, do NOT use in production")
+# Trend test mode: record synthetic sine-wave values instead of the real ones.
+# Development devices only. (The production test mode server, testmode/, has no
+# option: it is always built and always running.)
+option(SR_TREND_TEST_MODE "DEV ONLY: trend test mode, synthetic sine-wave trend data at 1s interval" OFF)
+if(SR_TREND_TEST_MODE)
+    target_compile_definitions(swr PRIVATE SR_TREND_TEST_MODE)
+    message(WARNING "SR_TREND_TEST_MODE enabled — DEV BUILD ONLY, do NOT use in production")
 endif()
 

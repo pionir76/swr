@@ -22,9 +22,7 @@ constexpr int    kResetHalfMs     = 200;
 constexpr int    kBlinkMs         = 200;
 constexpr int    kBlinkGapMs      = 500;
 constexpr int    kStatusEveryMs   = 500;
-#ifdef SR_TEST_MODE
 constexpr int    kLampTestHalfMs  = 500;
-#endif
 
 QString gpioPath(int gpio, const char *file)
 {
@@ -121,7 +119,6 @@ void FrontPanel::endReset()
         m_resetEnds = true;
 }
 
-#ifdef SR_TEST_MODE
 void FrontPanel::setLampTest(bool on)
 {
     if (on == m_lampTest || !m_available)
@@ -133,7 +130,6 @@ void FrontPanel::setLampTest(bool on)
         m_lastStatus = m_clock.elapsed() - kStatusEveryMs;   // show the status right away
     tick();
 }
-#endif
 
 void FrontPanel::onActivity()
 {
@@ -193,13 +189,11 @@ void FrontPanel::tick()
         break;
     }
 
-#ifdef SR_TEST_MODE
     if (m_lampTest) {
         const bool on = ((now - m_lampTestStart) / kLampTestHalfMs) % 2 == 0;
         setLamps(on, on);
         return;
     }
-#endif
 
     if (now - m_lastStatus >= kStatusEveryMs) {
         m_lastStatus = now;
