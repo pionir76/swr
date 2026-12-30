@@ -318,7 +318,7 @@ int main(int argc, char *argv[])
     }
 
     //-----------------------------------------------------------------//
-    // Front panel: NG/OK lamps and the reset switch
+    // Front panel: NG/READY lamps and the reset switch
     //-----------------------------------------------------------------//
     Util::FrontPanel frontPanel(deviceList, &pollingManager);
     QObject::connect(&modbusTcpServer, &ModbusServer::ModbusTcpServer::requestServed,

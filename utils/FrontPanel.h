@@ -11,25 +11,26 @@ namespace DataCollection::Polling { class PollingManager; }
 namespace Util {
 
 //--------------------------------------------------------------------//
-// Front panel: the NG and OK lamps and the reset switch.
+// Front panel: the NG and READY lamps and the reset switch.
 // Hardware: meta-swr docs/hardware.md ("전면 LED", "리셋 스위치").
 //
-//   NG  red    gpio48  Low = on
-//   OK  green  gpio49  Low = on
-//   reset      gpio50  input, Low = pressed (47k pull-up)
+//   NG     red    gpio48  Low = on   (printed ERR)
+//   READY  green  gpio49  Low = on   (printed RDY; "OK" in the hardware doc)
+//   reset         gpio50  input, Low = pressed (47k pull-up)
 //
 // Lamps
-//   start      NG and OK blink together 3 times (0.3 s), then:
-//   OK         polling runs and no enabled device is in communication
-//              alarm (Model::kCommAlarmAfterFailures failed cycles)
-//   NG         polling runs and at least one enabled device is in alarm
-//   both off   polling stopped, or the application is not running
-//   activity   OK flips for 0.2 s when an upper Modbus master is served,
+//   start      NG and READY blink together 3 times (0.3 s), then:
+//   READY      on while the application runs, whatever the polling state
+//   NG         polling runs and at least one enabled device is in
+//              communication alarm (Model::kCommAlarmAfterFailures failed
+//              cycles); READY stays on
+//   both off   the application is not running (stopped by systemd)
+//   activity   READY flips for 0.2 s when an upper Modbus master is served,
 //              at most every 0.5 s
-//   reset      NG and OK blink together 3 times fast (0.2 s), then both
+//   reset      NG and READY blink together 3 times fast (0.2 s), then both
 //              stay off until the device reboots (network reset). If the
 //              reset fails, the lamps show the status again after the blink.
-//   lamp test  NG and OK blink together every 0.5 s while the production
+//   lamp test  NG and READY blink together every 0.5 s while the production
 //              test asks for it (setLampTest), then the status again.
 //
 // Reset switch
@@ -69,7 +70,7 @@ private:
 
     void tick();
     void updateStatus();
-    void setLamps(bool ng, bool ok);
+    void setLamps(bool ng, bool ready);
 
     std::shared_ptr<DataCollection::Store::DeviceList> m_devices;
     DataCollection::Polling::PollingManager           *m_polling;
@@ -85,9 +86,8 @@ private:
     bool          m_lampTest      = false;
     qint64        m_lampTestStart = 0;
 
-    // Lamp state wanted from the device status (updated every 0.5 s)
+    // NG wanted from the device status (updated every 0.5 s)
     bool          m_wantNg = false;
-    bool          m_wantOk = false;
     qint64        m_lastStatus = -1000;
 
     // Activity blink
@@ -97,7 +97,7 @@ private:
 
     // Last values written (-1 = unknown) so a file is written only on change
     int           m_ngWritten = -1;
-    int           m_okWritten = -1;
+    int           m_readyWritten = -1;
 
     // Reset switch
     bool          m_armed     = false;

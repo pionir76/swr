@@ -86,7 +86,7 @@
   - 리소스·포트 상태
   - 시스템 로그: SQLite, 최근 `SR_MAX_LOG_LINES`건
 - **전면 램프·리셋 스위치** (`utils/FrontPanel`, 사양은 `docs/spec/spec.md` §13·§14)
-  - NG·OK 램프로 폴링·통신 경보 상태와 상위 Modbus 활동을 보여 줍니다.
+  - READY 램프(초록)는 앱이 돌고 있으면 켜지고 상위 Modbus 응답 때 짧게 깜빡입니다. NG 램프(빨강)는 폴링 중 통신 경보 장비가 있으면 켜집니다.
   - 리셋 스위치를 5초 누르면 두 포트의 IP 설정을 이미지 기본값으로 되돌리고 재부팅합니다(네트워크 초기화). 공장 초기화는 웹에서만 합니다.
 - **생산 검사 모드(TEST MODE)** (`testmode/TestModeServer`, 사양은 `document/SWR100_testmode_spec_v0.1_261223.pdf`). 빌드 옵션 없이 항상 들어가고 항상 돌아갑니다.
   - 서비스 포트 TCP 5000. 생산 검사 PC가 기존 검교정 프레임(PC-Link SUM, 국번 01)으로 RS-485·필드 포트·램프·MAC·RTC를 검사하고 공장 초기화합니다.

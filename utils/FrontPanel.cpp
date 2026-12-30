@@ -13,7 +13,7 @@ namespace Util {
 namespace {
 
 constexpr int kGpioNg    = 48;
-constexpr int kGpioOk    = 49;
+constexpr int kGpioReady = 49;   // printed RDY, "OK" in the hardware doc
 constexpr int kGpioReset = 50;
 
 constexpr int    kTickMs          = 100;
@@ -83,7 +83,7 @@ FrontPanel::~FrontPanel()
 void FrontPanel::start()
 {
     m_available = setupGpio(kGpioNg, "high")
-               && setupGpio(kGpioOk, "high")
+               && setupGpio(kGpioReady, "high")
                && setupGpio(kGpioReset, "in");
     if (!m_available) {
         Logger::warning(QStringLiteral("Front panel GPIO not available; lamps and reset switch inactive"));
@@ -202,22 +202,22 @@ void FrontPanel::tick()
 
     if (m_activity) {
         m_activity = false;
-        if (m_wantOk || m_wantNg) {            // nothing to show with polling stopped
-            if (now - m_lastBlink >= kBlinkGapMs) {
-                m_lastBlink  = now;
-                m_blinkUntil = now + kBlinkMs;
-            }
+        if (now - m_lastBlink >= kBlinkGapMs) {
+            m_lastBlink  = now;
+            m_blinkUntil = now + kBlinkMs;
         }
     }
 
+    // READY is on whenever the application runs; the activity blink turns it
+    // off for a moment.
     const bool blinking = now < m_blinkUntil;
-    setLamps(m_wantNg, blinking ? !m_wantOk : m_wantOk);
+    setLamps(m_wantNg, !blinking);
 }
 
 void FrontPanel::updateStatus()
 {
     if (!m_polling || !m_polling->isRunning()) {
-        m_wantNg = m_wantOk = false;
+        m_wantNg = false;
         return;
     }
 
@@ -230,18 +230,18 @@ void FrontPanel::updateStatus()
         }
     }
     m_wantNg = alarm;
-    m_wantOk = !alarm;
 }
 
-void FrontPanel::setLamps(bool ng, bool ok)
+void FrontPanel::setLamps(bool ng, bool ready)
 {
     // Low = on
-    const int ngValue = ng ? 0 : 1;
-    const int okValue = ok ? 0 : 1;
+    const int ngValue    = ng ? 0 : 1;
+    const int readyValue = ready ? 0 : 1;
     if (ngValue != m_ngWritten && writeFile(gpioPath(kGpioNg, "value"), QByteArray::number(ngValue)))
         m_ngWritten = ngValue;
-    if (okValue != m_okWritten && writeFile(gpioPath(kGpioOk, "value"), QByteArray::number(okValue)))
-        m_okWritten = okValue;
+    if (readyValue != m_readyWritten
+        && writeFile(gpioPath(kGpioReady, "value"), QByteArray::number(readyValue)))
+        m_readyWritten = readyValue;
 }
 
 } // namespace Util
